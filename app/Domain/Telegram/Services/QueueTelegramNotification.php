@@ -38,7 +38,7 @@ final class QueueTelegramNotification
             return;
         }
         $actor = app(TelegramAccess::class)->actor($link);
-        $payload = ['kind' => 'text', 'text' => $title."\n".$body];
+        $payload = ['kind' => 'text', 'text' => '🔔 '.$title."\n".$body];
         if (preg_match('~^/warga/(setoran|pencairan|penjemputan|sembako|pencairan-digital)/([A-Za-z0-9_-]+)(?:/|$)~', $reference, $match)) {
             $routes = [
                 'setoran' => [Deposit::class, 'deposit_number', 'deposit'],
@@ -57,7 +57,7 @@ final class QueueTelegramNotification
             }
             $payload['guards'] = [['kind' => $kind, 'id' => (int) $record->getKey()]];
         } elseif (! $actor->hasRole('warga')) {
-            $payload['text'] = $title."\nAda informasi layanan baru. Buka /menu untuk memeriksa data yang masih dalam hak akses Anda.";
+            $payload['text'] = '🔔 '.$title."\nAda informasi layanan baru. Buka /menu untuk memeriksa data yang masih dalam hak akses Anda.";
         }
         $message = app(TelegramUi::class)->queue($link->telegram_id, $link, 'notification:'.$link->id.':'.hash('sha256', $dedupe), $payload, 'transaction_notifications');
         if ($at !== null && $message->status === 'pending') {

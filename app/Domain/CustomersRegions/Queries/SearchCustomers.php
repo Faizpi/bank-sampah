@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace App\Domain\CustomersRegions\Queries;
 
 use App\Authorization\PermissionChecker;
-use App\Domain\CustomersRegions\Contracts\CustomerNumber;
 use App\Domain\CustomersRegions\Contracts\CustomerSummary;
 use App\Domain\Identity\Enums\UserStatus;
 use App\Domain\Identity\Queries\VisibleUsers;
 use App\Domain\MobileServices\Models\MobileService;
+use App\Domain\Shared\InvalidValue;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
@@ -33,20 +33,56 @@ final readonly class SearchCustomers
             return [];
         }
 
+        $legacyVariants = $this->legacyNumberVariants($normalized);
+
         $customers = $this->scopedQuery($actor, $mobileService)
-            ->where(function (Builder $query) use ($normalized): void {
-                $query->whereHas('customerProfile', static fn (Builder $profile): Builder => $profile->where('customer_number', 'like', $normalized.'%'))
-                    ->orWhere('name', 'like', $normalized.'%');
+            ->where(function (Builder $query) use ($normalized, $legacyVariants): void {
+                $query->whereHas('customerProfile', static function (Builder $profile) use ($normalized, $legacyVariants): void {
+                    $profile->where('customer_number', 'like', $normalized.'%');
+                    foreach ($legacyVariants as $variant) {
+                        $profile->orWhere('customer_number', $variant);
+                    }
+                })->orWhere('name', 'like', $normalized.'%');
             })
             ->with('customerProfile')
             ->limit(max(1, min($limit, 25)))
             ->get();
 
-        return $customers->map(static function (User $user): CustomerSummary {
-            $number = CustomerNumber::fromString((string) $user->customerProfile?->customer_number);
+        $results = [];
+        foreach ($customers as $user) {
+            if ($user->customerProfile === null) {
+                continue;
+            }
 
-            return new CustomerSummary($user->getKey(), $user->name, $number);
-        })->all();
+            try {
+                $number = $user->customerProfile->customerNumber();
+            } catch (InvalidValue) {
+                continue;
+            }
+
+            $results[] = new CustomerSummary($user->getKey(), $user->name, $number);
+        }
+
+        return $results;
+    }
+
+    /** @return list<string> */
+    private function legacyNumberVariants(string $normalized): array
+    {
+        if (preg_match('/^CST-([0-9]{8})$/', $normalized, $matches) !== 1) {
+            return [];
+        }
+
+        $numeric = (int) $matches[1];
+        if ($numeric < 1) {
+            return [];
+        }
+
+        return array_values(array_unique([
+            'CST-UJI-'.str_pad((string) $numeric, 4, '0', STR_PAD_LEFT),
+            'SH-'.$numeric,
+            'SH-'.str_pad((string) $numeric, 4, '0', STR_PAD_LEFT),
+        ]));
     }
 
     private function ensureAllowed(User $actor): void

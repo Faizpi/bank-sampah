@@ -258,7 +258,7 @@ final readonly class ReportExportService
                 'Nama Warga' => (string) data_get($record, 'customer.name', ''),
                 'RT' => (string) data_get($record, 'rt.name', ''),
                 'Area Layanan' => (string) data_get($record, 'serviceArea.name', ''),
-                'Tujuan' => app(PayoutChannels::class)->all()[$record->channel]['name'].' (simulasi)',
+                'Tujuan' => (app(PayoutChannels::class)->all()[$record->channel]['name'] ?? strtoupper((string) $record->channel)).' (simulasi)',
                 'Nomor Tersamarkan' => $record->maskedNumber(),
                 'Status Simulasi' => $record->label(),
                 'Nominal Pengajuan (Rp)' => $record->amount,

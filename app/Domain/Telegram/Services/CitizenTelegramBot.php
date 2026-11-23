@@ -37,10 +37,10 @@ final class CitizenTelegramBot
         }
         if ($command === 'citizen.withdrawal' && ($p['method'] ?? null) !== 'cash' && PayoutAccess::configured()) {
             $ctx->state('citizen.withdrawal.method');
-            $ctx->say('Pilih metode pencairan.', [
-                BotContext::button('Tunai', 'citizen.withdrawal', ['method' => 'cash']),
-                BotContext::button('Digital (simulasi)', 'payout.start'),
-                BotContext::button('Menu', 'menu'),
+            $ctx->say('💵 Pilih metode pencairan.', [
+                BotContext::button('💵 Tunai', 'citizen.withdrawal', ['method' => 'cash']),
+                BotContext::button('💳 Digital (simulasi)', 'payout.start'),
+                BotContext::button('🏠 Menu', 'menu'),
             ]);
 
             return;
@@ -48,11 +48,11 @@ final class CitizenTelegramBot
         if (in_array($command, ['citizen.balance', 'citizen.history', 'citizen.active', 'citizen.detail', 'citizen.card'], true)) {
             $ctx->state('menu');
             match ($command) {
-                'citizen.balance' => $ctx->say($this->balance($actor), [BotContext::button('Riwayat', 'citizen.history'), BotContext::button('Menu', 'menu')]),
+                'citizen.balance' => $ctx->say($this->balance($actor), [BotContext::button('📜 Riwayat', 'citizen.history'), BotContext::button('🏠 Menu', 'menu')]),
                 'citizen.history' => $this->history($ctx, $actor, $p),
                 'citizen.active' => $this->active($ctx, $actor),
                 'citizen.detail' => $this->detail($ctx, $actor, (string) $p['kind'], (int) $p['id']),
-                default => $ctx->file(['kind' => 'card', 'caption' => 'Kartu nasabah '.$actor->name.'. Simpan QR ini secara pribadi.']),
+                default => $ctx->file(['kind' => 'card', 'caption' => '🪪 Kartu nasabah '.$actor->name.'. Simpan QR ini secara pribadi.']),
             };
 
             return;
@@ -62,7 +62,7 @@ final class CitizenTelegramBot
             $kind = (string) $p['kind'];
             $record = $this->requests($actor, $kind)->findOrFail((int) $p['id']);
             if ($command === 'citizen.cancel') {
-                $ctx->say('Batalkan pengajuan '.$record->request_number.'? Jika sudah diklaim, pembatalan mengikuti pemeriksaan penyerahan.', [BotContext::button('Ya, minta pembatalan', 'citizen.cancel.confirm', ['kind' => $kind, 'id' => $record->id]), BotContext::button('Periksa lagi', 'citizen.detail', ['kind' => $kind, 'id' => $record->id])]);
+                $ctx->say('⚠️ Batalkan pengajuan '.$record->request_number.'? Jika sudah diklaim, pembatalan mengikuti pemeriksaan penyerahan.', [BotContext::button('❌ Ya, minta pembatalan', 'citizen.cancel.confirm', ['kind' => $kind, 'id' => $record->id]), BotContext::button('↩️ Periksa lagi', 'citizen.detail', ['kind' => $kind, 'id' => $record->id])]);
             } else {
                 match (true) {
                     $record instanceof PickupRequest => app(PickupService::class)->cancel($actor, $record, 'Dibatalkan oleh pemilik melalui Telegram.'),
@@ -86,9 +86,9 @@ final class CitizenTelegramBot
                 $ctx->state('citizen.area', $data);
                 $buttons = $areas->map(fn ($area): array => BotContext::button($area->name, 'citizen.area', ['id' => $area->id]))->all();
                 if ($flow === 'withdrawal' && PayoutAccess::configured()) {
-                    $buttons[] = BotContext::button('Ganti metode', 'citizen.withdrawal');
+                    $buttons[] = BotContext::button('🔄 Ganti metode', 'citizen.withdrawal');
                 }
-                $ctx->say('Pilih area layanan.', $buttons);
+                $ctx->say('📍 Pilih area layanan.', $buttons);
             } else {
                 $data['service_area_id'] = $areas->first()->id;
                 $this->start($ctx, $actor, $data);
@@ -125,11 +125,11 @@ final class CitizenTelegramBot
             } elseif ($extra === 'estimate') {
                 $data['estimate_index'] = 0;
                 $ctx->state('citizen.pickup.weight', $data);
-                $ctx->say('Perkiraan berat jenis pertama dalam kg? Contoh: 1,25. Boleh dilewati.', [BotContext::button('Lewati', 'citizen.input', ['value' => 'skip'])]);
+                $ctx->say('⚖️ Perkiraan berat jenis pertama dalam kg? Contoh: 1,25. Boleh dilewati.', [BotContext::button('⏭️ Lewati', 'citizen.input', ['value' => 'skip'])]);
             } else {
                 abort_unless(in_array($extra, ['note', 'photo'], true), 422);
                 $ctx->state('citizen.pickup.'.$extra, $data);
-                $ctx->say($extra === 'note' ? 'Tulis catatan akses penjemputan, maksimal 1.000 karakter.' : 'Kirim foto sampah, maksimal dua foto. Tidak wajib.', [BotContext::button('Selesai / lewati', 'citizen.extra', ['step' => 'review'])]);
+                $ctx->say($extra === 'note' ? '📝 Tulis catatan akses penjemputan, maksimal 1.000 karakter.' : '📷 Kirim foto sampah, maksimal dua foto. Tidak wajib.', [BotContext::button('⏭️ Selesai / lewati', 'citizen.extra', ['step' => 'review'])]);
             }
         } elseif ($command === 'citizen.submit') {
             abort_unless($ctx->conversation->state === 'citizen.review', 422);
@@ -165,10 +165,10 @@ final class CitizenTelegramBot
         if ($data['flow'] === 'grocery') {
             $rows = app(GroceryService::class)->activePackages($actor)->limit(20)->get();
             $ctx->state('citizen.grocery.package', $data);
-            $ctx->say('Pilih paket. '.$this->balance($actor), $rows->map(fn ($row): array => BotContext::button($row->name.' · '.BotInput::rupiah($row->value), 'citizen.package', ['id' => $row->id]))->all());
+            $ctx->say('🛒 Pilih paket.'."\n".$this->balance($actor), $rows->map(fn ($row): array => BotContext::button($row->name.' · '.BotInput::rupiah($row->value), 'citizen.package', ['id' => $row->id]))->all());
         } elseif ($data['flow'] === 'withdrawal') {
             $ctx->state('citizen.withdrawal.amount', $data);
-            $ctx->say('Berapa rupiah yang ingin dicairkan? Minimal Rp '.number_format(app(WithdrawalMinimum::class)->amount(), 0, ',', '.').'. '.$this->balance($actor), PayoutAccess::configured() ? [BotContext::button('Ganti metode', 'citizen.withdrawal')] : []);
+            $ctx->say('💵 Berapa rupiah yang ingin dicairkan? Minimal Rp '.number_format(app(WithdrawalMinimum::class)->amount(), 0, ',', '.').".\n".$this->balance($actor), PayoutAccess::configured() ? [BotContext::button('🔄 Ganti metode', 'citizen.withdrawal')] : []);
         } else {
             $this->datePrompt($ctx, 'citizen.pickup.date', $data);
         }
@@ -178,11 +178,11 @@ final class CitizenTelegramBot
     private function datePrompt(BotContext $ctx, string $state, array $data): void
     {
         $ctx->state($state, $data);
-        $buttons = [BotContext::button('Hari ini', 'citizen.input', ['value' => today()->toDateString()]), BotContext::button('Besok', 'citizen.input', ['value' => today()->addDay()->toDateString()])];
+        $buttons = [BotContext::button('📅 Hari ini', 'citizen.input', ['value' => today()->toDateString()]), BotContext::button('📅 Besok', 'citizen.input', ['value' => today()->addDay()->toDateString()])];
         if ($data['flow'] === 'withdrawal' && PayoutAccess::configured()) {
-            $buttons[] = BotContext::button('Ganti metode', 'citizen.withdrawal');
+            $buttons[] = BotContext::button('🔄 Ganti metode', 'citizen.withdrawal');
         }
-        $ctx->say('Pilih tanggal atau kirim DD/MM/YYYY.', $buttons);
+        $ctx->say('📅 Pilih tanggal atau kirim DD/MM/YYYY.', $buttons);
     }
 
     /** @param array<string, mixed> $data
@@ -198,11 +198,11 @@ final class CitizenTelegramBot
             $data[$data['flow'] === 'pickup' ? 'selected_date' : 'pickup_date'] = BotInput::date($text);
             $ctx->state('citizen.'.$data['flow'].'.address', $data);
             $address = (string) $actor->customerProfile?->address;
-            $buttons = $address === '' ? [] : [BotContext::button('Gunakan alamat profil', 'citizen.input', ['value' => $address])];
+            $buttons = $address === '' ? [] : [BotContext::button('📍 Gunakan alamat profil', 'citizen.input', ['value' => $address])];
             if ($data['flow'] === 'withdrawal' && PayoutAccess::configured()) {
-                $buttons[] = BotContext::button('Ganti metode', 'citizen.withdrawal');
+                $buttons[] = BotContext::button('🔄 Ganti metode', 'citizen.withdrawal');
             }
-            $ctx->say($data['flow'] === 'pickup' ? 'Kirim alamat penjemputan atau gunakan alamat profil.' : 'Kirim lokasi pengambilan uang tunai atau gunakan alamat profil.', $buttons);
+            $ctx->say($data['flow'] === 'pickup' ? '📍 Kirim alamat penjemputan atau gunakan alamat profil.' : '📍 Kirim lokasi pengambilan uang tunai atau gunakan alamat profil.', $buttons);
         } elseif (in_array($state, ['citizen.pickup.address', 'citizen.withdrawal.address'], true)) {
             $data[$data['flow'] === 'pickup' ? 'address' : 'pickup_location'] = BotInput::text($text, 5, 500);
             if ($data['flow'] === 'pickup') {
@@ -219,12 +219,12 @@ final class CitizenTelegramBot
             }
             $data['photos'][] = $payload['upload'];
             $ctx->state($state, $data);
-            $ctx->say('Foto ditambahkan. Anda boleh mengirim foto berikutnya jika belum mencapai dua foto.', [BotContext::button('Selesai', 'citizen.extra', ['step' => 'review'])]);
+            $ctx->say('📷 Foto ditambahkan. Anda boleh mengirim foto berikutnya jika belum mencapai dua foto.', [BotContext::button('✅ Selesai', 'citizen.extra', ['step' => 'review'])]);
         } elseif ($state === 'citizen.pickup.weight') {
             $index = (int) $data['estimate_index'];
             $data['items'][$index]['estimated_weight_kg'] = $text === 'skip' ? null : BotInput::weight($text);
             $ctx->state('citizen.pickup.quantity', $data);
-            $ctx->say('Berapa kantong/karung untuk jenis ini? Boleh dilewati.', [BotContext::button('Lewati', 'citizen.input', ['value' => 'skip'])]);
+            $ctx->say('📦 Berapa kantong/karung untuk jenis ini? Boleh dilewati.', [BotContext::button('⏭️ Lewati', 'citizen.input', ['value' => 'skip'])]);
         } elseif ($state === 'citizen.pickup.quantity') {
             if ($text !== 'skip' && (! ctype_digit($text) || (int) $text < 1 || (int) $text > 10000)) {
                 throw ValidationException::withMessages(['quantity' => 'Jumlah harus angka bulat positif atau pilih Lewati.']);
@@ -234,12 +234,12 @@ final class CitizenTelegramBot
             $data['estimate_index'] = $index + 1;
             if ($data['estimate_index'] < count($data['items'])) {
                 $ctx->state('citizen.pickup.weight', $data);
-                $ctx->say('Perkiraan berat jenis berikutnya dalam kg?', [BotContext::button('Lewati', 'citizen.input', ['value' => 'skip'])]);
+                $ctx->say('⚖️ Perkiraan berat jenis berikutnya dalam kg?', [BotContext::button('⏭️ Lewati', 'citizen.input', ['value' => 'skip'])]);
             } else {
                 $this->extras($ctx, $data);
             }
         } else {
-            $ctx->say('Gunakan tombol pada pesan terbaru atau /menu.');
+            $ctx->say('ℹ️ Gunakan tombol pada pesan terbaru atau /menu.');
         }
     }
 
@@ -250,25 +250,25 @@ final class CitizenTelegramBot
         $ctx->state('citizen.pickup.types', $data);
         $buttons = $types->forPage($page, 6)->map(fn ($row): array => BotContext::button($row->name, 'citizen.type', ['id' => $row->id]))->values()->all();
         if ($types->count() > $page * 6) {
-            $buttons[] = BotContext::button('Jenis berikutnya', 'citizen.types', ['page' => $page + 1]);
+            $buttons[] = BotContext::button('➡️ Jenis berikutnya', 'citizen.types', ['page' => $page + 1]);
         }
         if (count($data['items']) > 0) {
-            $buttons[] = BotContext::button('Selesai pilih jenis', 'citizen.types.done');
+            $buttons[] = BotContext::button('✅ Selesai pilih jenis', 'citizen.types.done');
         }
-        $ctx->say('Pilih jenis sampah. Sudah dipilih: '.count($data['items']).'.', $buttons);
+        $ctx->say('♻️ Pilih jenis sampah. Sudah dipilih: '.count($data['items']).'.', $buttons);
     }
 
     /** @param array<string, mixed> $data */
     private function extras(BotContext $ctx, array $data): void
     {
         $ctx->state('citizen.pickup.extra', $data);
-        $ctx->say('Rincian tambahan boleh dilewati.', [BotContext::button('Tinjau pengajuan', 'citizen.extra', ['step' => 'review']), BotContext::button('Catatan akses', 'citizen.extra', ['step' => 'note']), BotContext::button('Perkiraan', 'citizen.extra', ['step' => 'estimate']), BotContext::button('Tambahkan foto', 'citizen.extra', ['step' => 'photo'])]);
+        $ctx->say('📋 Rincian tambahan boleh dilewati.', [BotContext::button('📋 Tinjau pengajuan', 'citizen.extra', ['step' => 'review']), BotContext::button('📝 Catatan akses', 'citizen.extra', ['step' => 'note']), BotContext::button('⚖️ Perkiraan', 'citizen.extra', ['step' => 'estimate']), BotContext::button('📷 Tambahkan foto', 'citizen.extra', ['step' => 'photo'])]);
     }
 
     /** @param array<string, mixed> $data */
     private function review(BotContext $ctx, User $actor, array $data): void
     {
-        $text = 'Akun: '.$actor->name."\n";
+        $text = '📋 Ringkasan Pengajuan'."\n".'Akun: '.$actor->name."\n";
         if ($data['flow'] === 'pickup') {
             $names = app(PublicWasteCatalog::class)->visibleTypes()->whereIn('id', array_column($data['items'], 'waste_type_id'))->pluck('name')->all();
             $text .= 'Penjemputan: '.$data['selected_date']."\n".$data['address']."\nJenis: ".implode(', ', $names)."\nSaldo mengikuti timbang aktual. Foto: ".count($data['photos']).'.';
@@ -279,9 +279,9 @@ final class CitizenTelegramBot
             $text .= $package->name."\n".$package->contents."\n".BotInput::rupiah($package->value).' akan disisihkan sampai paket diserahkan.';
         }
         $ctx->state('citizen.review', $data);
-        $buttons = [BotContext::button('Ya, kirim pengajuan', 'citizen.submit'), BotContext::button('Batal isi', 'cancel-input')];
+        $buttons = [BotContext::button('✅ Ya, kirim pengajuan', 'citizen.submit'), BotContext::button('❌ Batal isi', 'cancel-input')];
         if ($data['flow'] === 'withdrawal' && PayoutAccess::configured()) {
-            $buttons[] = BotContext::button('Ganti metode', 'citizen.withdrawal');
+            $buttons[] = BotContext::button('🔄 Ganti metode', 'citizen.withdrawal');
         }
         $ctx->say($text, $buttons);
     }
@@ -293,7 +293,7 @@ final class CitizenTelegramBot
         $in = $account === null ? 0 : (int) $account->entries()->where('direction', LedgerEntry::DIRECTION_IN)->sum('amount');
         $out = $account === null ? 0 : (int) $account->entries()->where('direction', LedgerEntry::DIRECTION_OUT)->sum('amount');
 
-        return 'Saldo tersedia: '.BotInput::rupiah($in - $out - $held)."\nDisisihkan: ".BotInput::rupiah($held)."\nMasuk: ".BotInput::rupiah($in).' · Keluar: '.BotInput::rupiah($out);
+        return '💰 Saldo tersedia: '.BotInput::rupiah($in - $out - $held)."\nDisisihkan: ".BotInput::rupiah($held)."\nMasuk: ".BotInput::rupiah($in).' · Keluar: '.BotInput::rupiah($out);
     }
 
     /** @return Builder<Deposit>|Builder<WithdrawalRequest>|Builder<GroceryRedemption>|Builder<PickupRequest> */
@@ -323,14 +323,23 @@ final class CitizenTelegramBot
     private function history(BotContext $ctx, User $actor, array $p): void
     {
         if (! isset($p['kind'])) {
-            $ctx->say('Pilih riwayat.', [BotContext::button('Setoran', 'citizen.history', ['kind' => 'deposit']), BotContext::button('Pencairan', 'citizen.history', ['kind' => 'cash']), BotContext::button('Sembako', 'citizen.history', ['kind' => 'grocery']), BotContext::button('Penjemputan', 'citizen.history', ['kind' => 'pickup'])]);
+            $ctx->say('📜 Pilih riwayat.', [
+                BotContext::button('⚖️ Setoran', 'citizen.history', ['kind' => 'deposit']),
+                BotContext::button('💵 Pencairan', 'citizen.history', ['kind' => 'cash']),
+                BotContext::button('🛒 Sembako', 'citizen.history', ['kind' => 'grocery']),
+                BotContext::button('🚛 Penjemputan', 'citizen.history', ['kind' => 'pickup']),
+                BotContext::button('🏠 Menu', 'menu'),
+            ]);
 
             return;
         }
         $kind = (string) $p['kind'];
         if ($kind === 'cash' && ! isset($p['method']) && PayoutAccess::configured()) {
-            $ctx->say('Pilih metode pencairan.', [BotContext::button('Tunai', 'citizen.history', ['kind' => 'cash', 'method' => 'cash']),
-                BotContext::button('Digital (simulasi)', 'payout.history'), BotContext::button('Menu', 'menu')]);
+            $ctx->say('💵 Pilih metode pencairan.', [
+                BotContext::button('💵 Tunai', 'citizen.history', ['kind' => 'cash', 'method' => 'cash']),
+                BotContext::button('💳 Digital (simulasi)', 'payout.history'),
+                BotContext::button('🏠 Menu', 'menu'),
+            ]);
 
             return;
         }
@@ -341,13 +350,13 @@ final class CitizenTelegramBot
         foreach ($records as $i => $row) {
             $number = $row instanceof Deposit ? $row->deposit_number : $row->request_number;
             $text[] = ($i + 1).'. '.$number.' · '.StatusLabel::for($row->status);
-            $buttons[] = BotContext::button('Rincian #'.($i + 1), 'citizen.detail', ['kind' => $kind, 'id' => $row->id]);
+            $buttons[] = BotContext::button('📄 Rincian #'.($i + 1), 'citizen.detail', ['kind' => $kind, 'id' => $row->id]);
         }
         if ($records->hasMorePages()) {
-            $buttons[] = BotContext::button('Berikutnya', 'citizen.history', ['kind' => $kind, 'page' => $page + 1, 'method' => $kind === 'cash' ? 'cash' : null]);
+            $buttons[] = BotContext::button('➡️ Berikutnya', 'citizen.history', ['kind' => $kind, 'page' => $page + 1, 'method' => $kind === 'cash' ? 'cash' : null]);
         }
-        $buttons[] = BotContext::button('Menu', 'menu');
-        $ctx->say($text === [] ? 'Belum ada riwayat pada pilihan ini.' : implode("\n", $text), $buttons);
+        $buttons[] = BotContext::button('🏠 Menu', 'menu');
+        $ctx->say($text === [] ? '📜 Belum ada riwayat pada pilihan ini.' : "📜 Riwayat\n".implode("\n", $text), $buttons);
     }
 
     private function active(BotContext $ctx, User $actor): void
@@ -357,40 +366,46 @@ final class CitizenTelegramBot
         if (config('payouts.enabled')) {
             foreach (app(PayoutAccess::class)->visibleFor($actor)->whereNotIn('status', ['succeeded', 'failed', 'cancelled', 'reversed'])->latest('id')->limit(5)->get() as $row) {
                 $lines[] = $row->request_number.' · '.$row->label();
-                $buttons[] = BotContext::button('Digital #'.count($lines).' (simulasi)', 'payout.detail', ['id' => $row->id]);
+                $buttons[] = BotContext::button('💳 Digital #'.count($lines).' (simulasi)', 'payout.detail', ['id' => $row->id]);
             }
         }
         foreach (['pickup' => ['menunggu_petugas', 'dijadwalkan', 'menuju_lokasi', 'dijemput'], 'cash' => ['menunggu_bendahara', 'diproses_bendahara'], 'grocery' => ['menunggu_petugas', 'diproses_petugas', 'siap_diambil']] as $kind => $statuses) {
             foreach ($this->requests($actor, $kind)->whereIn('status', $statuses)->latest('id')->limit(5)->get() as $row) {
                 $lines[] = $row->request_number.' · '.StatusLabel::for($row->status);
-                $buttons[] = BotContext::button('Lihat #'.count($lines), 'citizen.detail', ['kind' => $kind, 'id' => $row->id]);
+                $buttons[] = BotContext::button('📄 Lihat #'.count($lines), 'citizen.detail', ['kind' => $kind, 'id' => $row->id]);
             }
         }
-        $buttons[] = BotContext::button('Menu', 'menu');
-        $ctx->say($lines === [] ? 'Tidak ada pengajuan aktif.' : implode("\n", $lines), $buttons);
+        $buttons[] = BotContext::button('🏠 Menu', 'menu');
+        $ctx->say($lines === [] ? '⏳ Tidak ada pengajuan aktif.' : "⏳ Pengajuan Aktif\n".implode("\n", $lines), $buttons);
     }
 
     private function detail(BotContext $ctx, User $actor, string $kind, int $id): void
     {
         $row = $this->records($actor, $kind)->findOrFail($id);
-        $text = ($row instanceof Deposit ? $row->deposit_number : $row->request_number)."\n".StatusLabel::for($row->status);
-        $buttons = [BotContext::button('Menu', 'menu')];
+        $icon = match ($kind) {
+            'deposit' => '⚖️',
+            'pickup' => '🚛',
+            'cash' => '💵',
+            default => '🛒',
+        };
+        $text = $icon.' '.($row instanceof Deposit ? $row->deposit_number : $row->request_number)."\nStatus: ".StatusLabel::for($row->status);
+        $buttons = [BotContext::button('🏠 Menu', 'menu')];
         if ($row instanceof Deposit) {
             $text .= "\n".BotInput::rupiah($row->effectiveTotalValue()).' · '.$row->total_weight_kg.' kg';
-            $buttons[] = ['label' => 'Kuitansi web', 'url' => route('citizen.deposit-receipt', $row)];
+            $buttons[] = ['label' => '📄 Kuitansi web', 'url' => route('citizen.deposit-receipt', $row)];
         } elseif ($row instanceof PickupRequest) {
             $text .= "\n".$row->selected_date->translatedFormat('d M Y')."\n".$row->address;
             if ($row->status === PickupStatus::Waiting) {
-                $buttons[] = BotContext::button('Batalkan pengajuan', 'citizen.cancel', ['kind' => $kind, 'id' => $id]);
+                $buttons[] = BotContext::button('❌ Batalkan pengajuan', 'citizen.cancel', ['kind' => $kind, 'id' => $id]);
             }
         } else {
             $text .= "\n".BotInput::rupiah($row instanceof WithdrawalRequest ? $row->amount : $row->value_snapshot);
             $text .= $row->balanceHold?->isActive() ? "\nDana masih disisihkan, belum menjadi saldo keluar." : "\nDana tidak lagi disisihkan untuk pengajuan ini.";
             if (! $row->status->isTerminal() && ! ($row->exception_reported_at && ! $row->exception_resolved_at)) {
-                $buttons[] = BotContext::button('Batal / minta pembatalan', 'citizen.cancel', ['kind' => $kind, 'id' => $id]);
+                $buttons[] = BotContext::button('❌ Batal / minta pembatalan', 'citizen.cancel', ['kind' => $kind, 'id' => $id]);
             }
             if ($row->receipt_ledger_entry_id !== null) {
-                $buttons[] = ['label' => 'Bukti web', 'url' => route($kind === 'cash' ? 'citizen.withdrawal.receipt' : 'citizen.grocery.receipt', $row)];
+                $buttons[] = ['label' => '📄 Bukti web', 'url' => route($kind === 'cash' ? 'citizen.withdrawal.receipt' : 'citizen.grocery.receipt', $row)];
             }
         }
         $ctx->say($text, $buttons);

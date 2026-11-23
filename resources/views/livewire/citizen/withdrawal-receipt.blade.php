@@ -17,7 +17,7 @@
     />
 
     <x-ui.panel title="Ringkasan pembayaran">
-        <p class="mb-4 font-bold">Warga: {{ $withdrawal->customer->name }} · {{ $withdrawal->customer->customerProfile?->customer_number }}</p>
+        <p class="mb-4 font-bold">Warga: {{ $withdrawal->customer?->name ?? 'Warga' }} · {{ $withdrawal->customer?->customerProfile?->customer_number }}</p>
         <p>Waktu serah fisik: {{ $withdrawal->physical_handed_over_at?->translatedFormat('d F Y H:i') ?? 'Tidak diketahui; waktu di bawah adalah waktu pencatatan sistem.' }}</p>
         <dl class="grid gap-4 text-body md:grid-cols-2">
             <div><dt class="text-body-sm text-text-secondary">Nomor</dt><dd class="mt-1 font-semibold">{{ $withdrawal->request_number }}</dd></div>

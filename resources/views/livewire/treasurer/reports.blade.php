@@ -58,7 +58,7 @@
             @else
                 <div class="rounded-md border border-border bg-warm-canvas px-4 py-3 sm:col-span-2">
                     <p class="text-caption font-medium text-text-secondary">Periode aktif</p>
-                    <p class="mt-1 text-body-sm font-semibold text-deep-green">{{ \Carbon\CarbonImmutable::parse($start)->translatedFormat('d F Y') }} – {{ \Carbon\CarbonImmutable::parse($end)->translatedFormat('d F Y') }}</p>
+                    <p class="mt-1 text-body-sm font-semibold text-deep-green">{{ $activePeriodLabel }}</p>
                 </div>
             @endif
             @if ($surface === 'backoffice')

@@ -19,7 +19,7 @@
             <div class="space-y-3">
                 @forelse ($requests as $request)
                     <button type="button" wire:click="select({{ $request->id }})" aria-pressed="{{ $selected?->id === $request->id ? 'true' : 'false' }}" class="app-row-action min-h-touch w-full space-y-2 rounded-md border border-border p-4 text-left focus-visible:ring-2 focus-visible:ring-focus aria-pressed:border-forest-600 aria-pressed:bg-success-bg" wire:key="task-{{ $request->id }}">
-                        <span class="block font-bold">{{ $request->customer->name }}</span>
+                        <span class="block font-bold">{{ $request->customer?->name ?? 'Warga' }}</span>
                         <span class="block">{{ $request->request_number }} · Rp {{ number_format($cash ? $request->amount : $request->value_snapshot, 0, ',', '.') }}</span>
                         <span class="block text-body-sm">{{ ucfirst(str_replace('_', ' ', $request->status->value)) }} · {{ $request->serviceArea?->name }}</span>
                         @if ($request->exception_reported_at && ! $request->exception_resolved_at)<span class="font-bold text-terracotta">{{ $request->getAttribute('exception_kind') === 'cancellation_request' ? 'Warga meminta batal — perlu konfirmasi pelaksana' : 'Dikunci untuk pemeriksaan Admin' }}</span>@endif
@@ -33,8 +33,8 @@
             @php($exception = $selected->exception_reported_at && ! $selected->exception_resolved_at)
             <x-ui.panel title="Ringkasan sebelum penyerahan">
                 <div class="space-y-4">
-                    <p class="text-h2 font-bold">{{ $selected->customer->name }}</p>
-                    <p>{{ $selected->customer->customerProfile?->customer_number }} · {{ $selected->request_number }}</p>
+                    <p class="text-h2 font-bold">{{ $selected->customer?->name ?? 'Warga' }}</p>
+                    <p>{{ $selected->customer?->customerProfile?->customer_number }} · {{ $selected->request_number }}</p>
                     <p class="text-h2 font-bold">Rp {{ number_format($cash ? $selected->amount : $selected->value_snapshot, 0, ',', '.') }}</p>
                     <p>{{ $cash ? $selected->pickup_location : data_get($selected->package_snapshot, 'name') }}</p>
                     @if ($exception)
@@ -57,7 +57,7 @@
                         </details>
                         <x-ui.button type="button" x-on:click="$dispatch('open-dialog', { id: 'service-completion-confirmation', invoker: $el })" wire:loading.attr="disabled" data-photo-picker-action>{{ $cash ? 'Uang tunai sudah diserahkan — catat pembayaran' : 'Paket sudah diserahkan' }}</x-ui.button>
                         <x-ui.dialog id="service-completion-confirmation" name="service-completion" :title="$cash ? 'Catat pembayaran tunai?' : 'Catat penyerahan sembako?'">
-                            <p class="font-bold text-deep-green">{{ $selected->customer->name }}</p>
+                            <p class="font-bold text-deep-green">{{ $selected->customer?->name ?? 'Warga' }}</p>
                             <p class="mt-2 amount-tabular text-amount font-bold text-forest-700">Rp {{ number_format($cash ? $selected->amount : $selected->value_snapshot, 0, ',', '.') }}</p>
                             <p class="mt-2 break-all text-body-sm text-text-secondary">{{ $selected->request_number }}</p>
                             @unless ($cash)<p class="mt-2 font-semibold">{{ data_get($selected->package_snapshot, 'name') }}</p>@endunless

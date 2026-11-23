@@ -135,3 +135,13 @@ it('denies citizen and officer access to digital report and export services', fu
             ->toThrow(AuthorizationException::class);
     }
 });
+
+it('handles invalid custom report dates safely without throwing server errors', function (): void {
+    $this->actingAs($this->treasurer);
+    Livewire::test(Reports::class)
+        ->set('start', 'bukan-tanggal')
+        ->set('end', 'tidak-valid')
+        ->call('setPeriod', 'custom')
+        ->assertStatus(200)
+        ->assertSet('period', 'custom');
+});

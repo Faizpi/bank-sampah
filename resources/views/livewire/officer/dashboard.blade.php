@@ -23,13 +23,13 @@
             <article class="space-y-3 py-5" wire:key="officer-task-{{ $taskType }}-{{ $task->id }}">
                 @if ($taskType === 'mobile')
                     <h2 class="text-title font-bold text-deep-green">{{ $task->point }}</h2>
-                    <p>{{ $task->starts_at->translatedFormat('d M Y H:i') }} · {{ \App\Support\StatusLabel::for($task->status) }}</p>
+                    <p>{{ $task->starts_at?->translatedFormat('d M Y H:i') ?? 'Waktu belum tersedia' }} · {{ \App\Support\StatusLabel::for($task->status) }}</p>
                     <a class="inline-flex min-h-touch items-center font-semibold underline" href="{{ route('officer.mobile-services') }}">Buka layanan</a>
                 @else
-                    <h2 class="text-title font-bold text-deep-green">{{ $task->customer?->name }}</h2>
+                    <h2 class="text-title font-bold text-deep-green">{{ $task->customer?->name ?? 'Warga' }}</h2>
                     <p>{{ $taskType === 'deposit' ? $task->deposit_number : $task->request_number }} · {{ \App\Support\StatusLabel::for($task->status) }}</p>
                     @if ($taskType === 'pickup')
-                        <p>{{ $task->address }} · {{ $task->selected_date->translatedFormat('d M Y') }}</p>
+                        <p>{{ $task->address }} · {{ $task->selected_date?->translatedFormat('d M Y') ?? 'Tanggal belum tersedia' }}</p>
                         @if ($task->status->value === 'menunggu_petugas')
                             <x-ui.button type="button" wire:click="claimPickup({{ $task->id }})" wire:loading.attr="disabled">Ambil tugas</x-ui.button>
                         @else<a class="inline-flex min-h-touch items-center font-semibold underline" href="{{ route('officer.pickup.task', $task) }}">Lanjutkan tugas</a>@endif

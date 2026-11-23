@@ -90,7 +90,7 @@ final class TelegramNotifications
         }
         foreach ($this->activeQueries($actor, true) as $kind => $query) {
             foreach ($query->orderByDesc('id')->limit(5)->get() as $row) {
-                app(TelegramUi::class)->queue($link->telegram_id, $link, 'task:'.$link->id.':'.$kind.':'.$row->id, ['kind' => 'text', 'text' => 'Tugas baru: '.$row->request_number.'. Buka /menu untuk memeriksa dan mengambil tugas.', 'guards' => [['kind' => $kind, 'id' => $row->id, 'status' => $row->status->value]]], 'transaction_notifications');
+                app(TelegramUi::class)->queue($link->telegram_id, $link, 'task:'.$link->id.':'.$kind.':'.$row->id, ['kind' => 'text', 'text' => '📥 Tugas baru: '.$row->request_number.'. Buka /menu untuk memeriksa dan mengambil tugas.', 'guards' => [['kind' => $kind, 'id' => $row->id, 'status' => $row->status->value]]], 'transaction_notifications');
             }
         }
     }
@@ -110,7 +110,7 @@ final class TelegramNotifications
             }
         }
         if ($guards !== []) {
-            app(TelegramUi::class)->queue($link->telegram_id, $link, 'reminder:'.$link->id.':'.today()->format('Ymd'), ['kind' => 'text', 'text' => 'Masih ada pengajuan/tugas yang menunggu tindakan. Buka /menu untuk melihat status terbaru. Jangan ulangi penyerahan fisik yang sudah dilakukan.', 'guards' => $guards], 'reminders');
+            app(TelegramUi::class)->queue($link->telegram_id, $link, 'reminder:'.$link->id.':'.today()->format('Ymd'), ['kind' => 'text', 'text' => '⏰ Masih ada pengajuan/tugas yang menunggu tindakan. Buka /menu untuk melihat status terbaru. Jangan ulangi penyerahan fisik yang sudah dilakukan.', 'guards' => $guards], 'reminders');
         }
     }
 
@@ -122,7 +122,7 @@ final class TelegramNotifications
         $period = match ($link->summary_frequency) {
             'weekly' => today()->format('oW'), 'monthly' => today()->format('Ym'), default => today()->format('Ymd')
         };
-        app(TelegramUi::class)->queue($link->telegram_id, $link, 'summary:'.$link->id.':'.$link->summary_frequency.':'.$period, ['kind' => 'text', 'text' => 'Ringkasan tabungan per '.now()->translatedFormat('d M Y H:i')."\n".app(CitizenTelegramBot::class)->balance($actor)], 'summaries');
+        app(TelegramUi::class)->queue($link->telegram_id, $link, 'summary:'.$link->id.':'.$link->summary_frequency.':'.$period, ['kind' => 'text', 'text' => '📊 Ringkasan tabungan per '.now()->translatedFormat('d M Y H:i')."\n".app(CitizenTelegramBot::class)->balance($actor)], 'summaries');
     }
 
     private function announcements(TelegramLink $link): void

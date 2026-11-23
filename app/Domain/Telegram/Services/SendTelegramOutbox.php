@@ -69,7 +69,7 @@ final class SendTelegramOutbox
 
                         continue;
                     }
-                    $payload = ['kind' => 'text', 'text' => mb_substr($rows->map(fn ($row): string => $row->title."\n".strip_tags($row->body))->implode("\n\n"), 0, 4000)];
+                    $payload = ['kind' => 'text', 'text' => mb_substr("📢 Pengumuman\n\n".$rows->map(fn ($row): string => $row->title."\n".strip_tags($row->body))->implode("\n\n"), 0, 4000)];
                 }
                 $parameters = ['chat_id' => $message->telegram_id];
                 if ($payload['kind'] === 'text') {
@@ -105,7 +105,7 @@ final class SendTelegramOutbox
             } catch (Throwable $failure) {
                 $message->forceFill(['status' => 'failed', 'error_code' => mb_substr(class_basename($failure), 0, 80)])->save();
                 if (! in_array($message->payload['kind'], ['text', 'callback', 'announcements'], true)) {
-                    app(TelegramUi::class)->reply($message->telegram_id, $link, 'file-error:'.$message->id, 'Berkas belum tersedia atau hak akses berubah. Periksa kembali akun/periode melalui /menu. Data transaksi tidak berubah.');
+                    app(TelegramUi::class)->reply($message->telegram_id, $link, 'file-error:'.$message->id, '⚠️ Berkas belum tersedia atau hak akses berubah. Periksa kembali akun/periode melalui /menu. Data transaksi tidak berubah.');
                 }
             }
         }

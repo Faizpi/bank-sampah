@@ -99,7 +99,7 @@ final readonly class TelegramLinkService
                 $challenge->forceFill(['consumed_at' => now()])->save();
                 TelegramConversation::query()->where('telegram_id', $link->telegram_id)->delete();
                 $this->audit->record($actor, 'telegram.link.authorized', $actor, [], ['connection_id' => $link->id], (string) Str::uuid());
-                app(TelegramUi::class)->reply($link->telegram_id, $link, 'linked:'.$challenge->id, 'Penautan berhasil. Akun: '.$actor->name.' ('.$actor->role->value.'). Ketik /menu untuk memulai.', [BotContext::button('Buka menu', 'menu')]);
+                app(TelegramUi::class)->reply($link->telegram_id, $link, 'linked:'.$challenge->id, '✅ Penautan berhasil. Akun: '.$actor->name.' ('.$actor->role->value.'). Ketik /menu untuk memulai.', [BotContext::button('🏠 Buka menu', 'menu')]);
 
                 return $link;
             }, 5);

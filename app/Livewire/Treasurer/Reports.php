@@ -116,6 +116,15 @@ final class Reports extends Component
         if (in_array($preset, ['today', 'week', 'month', 'custom'], true)) {
             $this->period = $preset;
         }
+        if ($this->period === 'custom') {
+            $today = today('Asia/Jakarta')->toDateString();
+            if (! $this->isValidDateString($this->start)) {
+                $this->start = $today;
+            }
+            if (! $this->isValidDateString($this->end) || $this->end < $this->start) {
+                $this->end = $this->start;
+            }
+        }
         [$start, $end] = $this->periodRange();
         $this->start = $start;
         $this->end = CarbonImmutable::parse($end, 'Asia/Jakarta')->subDay()->toDateString();
@@ -152,6 +161,7 @@ final class Reports extends Component
     public function render(): View
     {
         return view('livewire.treasurer.reports', [
+            'activePeriodLabel' => $this->formatDateLabel($this->start).' – '.$this->formatDateLabel($this->end),
             'digitalAvailable' => isset($this->reportTypes[ReportType::DigitalPayouts->value]),
             'isDigital' => $this->reportType === ReportType::DigitalPayouts->value,
             'serviceAreas' => ServiceArea::query()->where('is_active', true)->orderBy('name')->pluck('name', 'id'),
@@ -232,5 +242,27 @@ final class Reports extends Component
         $start = CarbonImmutable::create($year, $month, 1, 0, 0, 0, 'Asia/Jakarta');
 
         return [$start->toDateString(), $start->addMonth()->toDateString()];
+    }
+
+    private function formatDateLabel(string $value): string
+    {
+        if (! $this->isValidDateString($value)) {
+            return $value;
+        }
+
+        $parsed = CarbonImmutable::createFromFormat('!Y-m-d', $value, 'Asia/Jakarta');
+
+        return $parsed instanceof CarbonImmutable ? $parsed->translatedFormat('d F Y') : $value;
+    }
+
+    private function isValidDateString(string $value): bool
+    {
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) !== 1) {
+            return false;
+        }
+
+        $parsed = CarbonImmutable::createFromFormat('!Y-m-d', $value, 'Asia/Jakarta');
+
+        return $parsed instanceof CarbonImmutable && $parsed->format('Y-m-d') === $value;
     }
 }

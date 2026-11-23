@@ -518,8 +518,9 @@ final readonly class ReportQueryService
     {
         if ($record instanceof SandboxPayout) {
             $channels = app(PayoutChannels::class)->all();
+            $channelName = $channels[$record->channel]['name'] ?? strtoupper((string) $record->channel);
 
-            return $channels[$record->channel]['name'].' (simulasi) · '.$record->maskedNumber().' · Sistem';
+            return $channelName.' (simulasi) · '.$record->maskedNumber().' · Sistem';
         }
         if ($type === ReportType::Pickups) {
             $area = $record->getRelation('serviceArea');
@@ -539,7 +540,7 @@ final readonly class ReportQueryService
                 $this->displayValue($record->getAttribute('recipient_reference')),
             ], ' · ', 'Pencairan saldo'),
             ReportType::Groceries => $this->joinDisplayValues([
-                $this->displayValue($record->getAttribute('package_snapshot')['code'] ?? null),
+                $this->displayValue(data_get($record->getAttribute('package_snapshot'), 'code')),
                 $this->displayValue($record->getAttribute('availability_note')),
             ], ' · ', 'Penukaran sembako'),
             ReportType::DigitalPayouts => '',

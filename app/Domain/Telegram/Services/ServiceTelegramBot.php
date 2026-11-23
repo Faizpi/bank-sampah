@@ -39,7 +39,7 @@ final class ServiceTelegramBot
         }
         if ($command === 'service.search') {
             $ctx->state('service.search', ['kind' => $kind, 'mine' => (bool) ($p['mine'] ?? false)]);
-            $ctx->say('Ketik nama warga atau nomor pengajuan.');
+            $ctx->say('🔍 Ketik nama warga atau nomor pengajuan.');
 
             return;
         }
@@ -66,7 +66,7 @@ final class ServiceTelegramBot
         } elseif ($command === 'service.photo') {
             $this->assertClaimant($actor, $record);
             $ctx->state('service.photo', ['kind' => $kind, 'id' => $id, 'photos' => []]);
-            $ctx->say('Kirim satu foto penyerahan jika ada. Foto tidak wajib.', [BotContext::button('Lewati foto', 'service.show', ['kind' => $kind, 'id' => $id])]);
+            $ctx->say('📷 Kirim satu foto penyerahan jika ada. Foto tidak wajib.', [BotContext::button('⏭️ Lewati foto', 'service.show', ['kind' => $kind, 'id' => $id])]);
         } elseif ($command === '' && $ctx->conversation->state === 'service.photo') {
             $this->assertClaimant($actor, $record);
             if (! isset($payload['upload'])) {
@@ -81,12 +81,12 @@ final class ServiceTelegramBot
             $photos = app(TelegramFiles::class)->uploads($ctx->connection(), $data['photos']);
             $record = $workflow->complete($actor, $record, $photos[0] ?? null, $ctx->key('handover'));
             $ctx->state('menu');
-            $ctx->say('Penyerahan tercatat: '.$record->request_number."\n".BotInput::rupiah($kind === 'cash' ? $record->amount : $record->value_snapshot)."\n".StatusLabel::for($record->status)."\nJangan serahkan uang/paket lagi untuk transaksi ini.", [BotContext::button('Menu', 'menu')]);
+            $ctx->say('✅ Penyerahan tercatat: '.$record->request_number."\n".BotInput::rupiah($kind === 'cash' ? $record->amount : $record->value_snapshot)."\n".StatusLabel::for($record->status)."\nJangan serahkan uang/paket lagi untuk transaksi ini.", [BotContext::button('🏠 Menu', 'menu')]);
         } elseif ($command === 'service.reason') {
             $operation = (string) $p['operation'];
             abort_unless(in_array($operation, ['release', 'exception', 'unavailable'], true), 422);
             $ctx->state('service.reason', ['kind' => $kind, 'id' => $id, 'operation' => $operation]);
-            $ctx->say('Jelaskan alasan/kendala minimal 10 karakter. Lepas tugas hanya bila manfaat belum diberikan.');
+            $ctx->say('📝 Jelaskan alasan/kendala minimal 10 karakter. Lepas tugas hanya bila manfaat belum diberikan.');
         } elseif ($command === '' && $ctx->conversation->state === 'service.reason') {
             $reason = BotInput::text((string) $payload['text'], 10, 1000);
             $record = match ($data['operation']) {
@@ -96,18 +96,18 @@ final class ServiceTelegramBot
                 default => abort(422),
             };
             $ctx->state('menu');
-            $ctx->say($record->request_number.' · '.StatusLabel::for($record->status)."\nPeriksa status sebelum melakukan penyerahan lagi.", [BotContext::button('Antrean', 'service.queue', ['kind' => $kind]), BotContext::button('Menu', 'menu')]);
+            $ctx->say('ℹ️ '.$record->request_number.' · '.StatusLabel::for($record->status)."\nPeriksa status sebelum melakukan penyerahan lagi.", [BotContext::button('📋 Antrean', 'service.queue', ['kind' => $kind]), BotContext::button('🏠 Menu', 'menu')]);
         } elseif ($command === 'service.cancel.review') {
             $this->assertClaimant($actor, $record);
-            $ctx->say('Konfirmasi hanya jika uang/paket dipastikan BELUM diserahkan. Jika sudah atau tidak pasti, tunggu pemeriksaan Admin.', [BotContext::button('Belum diserahkan — batalkan', 'service.cancel.confirm', ['kind' => $kind, 'id' => $id]), BotContext::button('Periksa lagi', 'service.show', ['kind' => $kind, 'id' => $id])]);
+            $ctx->say('⚠️ Konfirmasi hanya jika uang/paket dipastikan BELUM diserahkan. Jika sudah atau tidak pasti, tunggu pemeriksaan Admin.', [BotContext::button('❌ Belum diserahkan — batalkan', 'service.cancel.confirm', ['kind' => $kind, 'id' => $id]), BotContext::button('↩️ Periksa lagi', 'service.show', ['kind' => $kind, 'id' => $id])]);
         } elseif ($command === 'service.cancel.confirm') {
             $this->assertClaimant($actor, $record);
             abort_unless($record->getAttribute('cancellation_requested_at') && $record->getAttribute('exception_kind') === 'cancellation_request', 422);
             $record = $workflow->cancel($actor, $record, 'Warga meminta batal dan pelaksana memastikan manfaat belum diserahkan.');
             $ctx->state('menu');
-            $ctx->say($record->request_number.' dibatalkan dan dana dilepas.', [BotContext::button('Menu', 'menu')]);
+            $ctx->say('✅ '.$record->request_number.' dibatalkan dan dana dilepas.', [BotContext::button('🏠 Menu', 'menu')]);
         } else {
-            $ctx->say('Gunakan tombol pada pesan terbaru atau /menu.');
+            $ctx->say('ℹ️ Gunakan tombol pada pesan terbaru atau /menu.');
         }
     }
 
@@ -146,13 +146,15 @@ final class ServiceTelegramBot
         }
         $rows = $query->orderBy('created_at')->paginate(5, ['*'], 'page', max(1, (int) ($p['page'] ?? 1)));
         $ctx->state('menu');
-        $buttons = $rows->getCollection()->map(fn ($row): array => BotContext::button($row->customer->name.' · '.BotInput::rupiah($kind === 'cash' ? $row->amount : $row->value_snapshot), 'service.show', ['kind' => $kind, 'id' => $row->id]))->all();
-        $buttons[] = BotContext::button($mine ? 'Menunggu' : 'Tugas saya', 'service.queue', ['kind' => $kind, 'mine' => ! $mine]);
-        $buttons[] = BotContext::button('Cari warga/nomor', 'service.search', ['kind' => $kind, 'mine' => $mine]);
+        $icon = $kind === 'cash' ? '💵' : '🛒';
+        $buttons = $rows->getCollection()->map(fn ($row): array => BotContext::button(($row->customer->name ?? 'Warga').' · '.BotInput::rupiah($kind === 'cash' ? $row->amount : $row->value_snapshot), 'service.show', ['kind' => $kind, 'id' => $row->id]))->all();
+        $buttons[] = BotContext::button($mine ? '⏳ Menunggu' : '📌 Tugas saya', 'service.queue', ['kind' => $kind, 'mine' => ! $mine]);
+        $buttons[] = BotContext::button('🔍 Cari warga/nomor', 'service.search', ['kind' => $kind, 'mine' => $mine]);
         if ($rows->hasMorePages()) {
-            $buttons[] = BotContext::button('Berikutnya', 'service.queue', ['kind' => $kind, 'mine' => $mine, 'search' => $search, 'page' => $rows->currentPage() + 1]);
+            $buttons[] = BotContext::button('➡️ Berikutnya', 'service.queue', ['kind' => $kind, 'mine' => $mine, 'search' => $search, 'page' => $rows->currentPage() + 1]);
         }
-        $ctx->say($rows->isEmpty() ? 'Belum ada tugas pada pilihan ini.' : 'Pilih pengajuan yang ingin diperiksa.', $buttons);
+        $buttons[] = BotContext::button('🏠 Menu', 'menu');
+        $ctx->say($rows->isEmpty() ? $icon.' Belum ada tugas pada pilihan ini.' : $icon.' Pilih pengajuan yang ingin diperiksa.', $buttons);
     }
 
     private function detail(BotContext $ctx, User $actor, string $kind, WithdrawalRequest|GroceryRedemption $record): void
@@ -163,26 +165,27 @@ final class ServiceTelegramBot
         $buttons = [];
         if ($locked) {
             if ($claimant === $actor->id && $record->getAttribute('exception_kind') === 'cancellation_request') {
-                $buttons[] = BotContext::button('Konfirmasi belum diserahkan', 'service.cancel.review', ['kind' => $kind, 'id' => $record->id]);
+                $buttons[] = BotContext::button('✅ Konfirmasi belum diserahkan', 'service.cancel.review', ['kind' => $kind, 'id' => $record->id]);
             }
         } elseif (! $record->status->isTerminal()) {
             if ($claimant === null) {
-                $buttons[] = BotContext::button($kind === 'cash' ? 'Tunai tersedia — ambil pembayaran' : 'Paket tersedia — ambil tugas', 'service.claim', ['kind' => $kind, 'id' => $record->id]);
+                $buttons[] = BotContext::button($kind === 'cash' ? '💵 Tunai tersedia — ambil pembayaran' : '🛒 Paket tersedia — ambil tugas', 'service.claim', ['kind' => $kind, 'id' => $record->id]);
                 if ($kind === 'grocery') {
-                    $buttons[] = BotContext::button('Paket tidak tersedia', 'service.reason', ['kind' => $kind, 'id' => $record->id, 'operation' => 'unavailable']);
+                    $buttons[] = BotContext::button('❌ Paket tidak tersedia', 'service.reason', ['kind' => $kind, 'id' => $record->id, 'operation' => 'unavailable']);
                 }
             } elseif ($claimant === $actor->id) {
-                $buttons[] = BotContext::button($kind === 'cash' ? 'Uang sudah diserahkan' : 'Paket sudah diserahkan', 'service.review', ['kind' => $kind, 'id' => $record->id]);
-                $buttons[] = BotContext::button('Foto opsional', 'service.photo', ['kind' => $kind, 'id' => $record->id]);
+                $buttons[] = BotContext::button($kind === 'cash' ? '✅ Uang sudah diserahkan' : '✅ Paket sudah diserahkan', 'service.review', ['kind' => $kind, 'id' => $record->id]);
+                $buttons[] = BotContext::button('📷 Foto opsional', 'service.photo', ['kind' => $kind, 'id' => $record->id]);
                 if ($kind === 'grocery' && $record->status->value !== 'siap_diambil') {
-                    $buttons[] = BotContext::button('Paket siap diambil (opsional)', 'service.ready', ['kind' => $kind, 'id' => $record->id]);
+                    $buttons[] = BotContext::button('📦 Paket siap diambil (opsional)', 'service.ready', ['kind' => $kind, 'id' => $record->id]);
                 }
-                $buttons[] = BotContext::button('Belum diserahkan — lepas tugas', 'service.reason', ['kind' => $kind, 'id' => $record->id, 'operation' => 'release']);
-                $buttons[] = BotContext::button('Penyerahan tidak pasti', 'service.reason', ['kind' => $kind, 'id' => $record->id, 'operation' => 'exception']);
+                $buttons[] = BotContext::button('↩️ Belum diserahkan — lepas tugas', 'service.reason', ['kind' => $kind, 'id' => $record->id, 'operation' => 'release']);
+                $buttons[] = BotContext::button('⚠️ Penyerahan tidak pasti', 'service.reason', ['kind' => $kind, 'id' => $record->id, 'operation' => 'exception']);
             }
         }
-        $buttons[] = BotContext::button('Menu', 'menu');
-        $ctx->say($record->request_number."\n".$record->customer->name.' · '.$record->customer->customerProfile?->customer_number."\n".BotInput::rupiah($kind === 'cash' ? $record->amount : $record->value_snapshot)."\n".StatusLabel::for($record->status)."\n".($kind === 'cash' ? $record->pickup_location : (string) data_get($record->package_snapshot, 'name')).($locked ? "\nPenyerahan dikunci. Jangan serahkan ulang." : ''), $buttons);
+        $buttons[] = BotContext::button('🏠 Menu', 'menu');
+        $icon = $kind === 'cash' ? '💵' : '🛒';
+        $ctx->say($icon.' '.$record->request_number."\n".($record->customer->name ?? 'Warga').' · '.$record->customer?->customerProfile?->customer_number."\n".BotInput::rupiah($kind === 'cash' ? $record->amount : $record->value_snapshot)."\n".StatusLabel::for($record->status)."\n".($kind === 'cash' ? $record->pickup_location : (string) data_get($record->package_snapshot, 'name')).($locked ? "\n⚠️ Penyerahan dikunci. Jangan serahkan ulang." : ''), $buttons);
     }
 
     /** @param list<array<string, string>> $photos */
@@ -190,7 +193,7 @@ final class ServiceTelegramBot
     {
         $this->assertClaimant($actor, $record);
         $ctx->state('service.review', ['kind' => $kind, 'id' => $record->id, 'photos' => $photos]);
-        $ctx->say('Pelaksana: '.$actor->name."\nPenerima: ".$record->customer->name."\n".$record->request_number."\n".BotInput::rupiah($kind === 'cash' ? $record->amount : $record->value_snapshot)."\nKonfirmasi hanya jika ".($kind === 'cash' ? 'uang tunai' : 'paket').' sudah diterima warga. Nilai akan dicatat sebagai saldo keluar.', [BotContext::button($kind === 'cash' ? 'Ya, catat pembayaran' : 'Ya, catat penyerahan', 'service.complete', ['kind' => $kind, 'id' => $record->id]), BotContext::button('Periksa lagi', 'service.show', ['kind' => $kind, 'id' => $record->id])]);
+        $ctx->say("📋 Konfirmasi Penyerahan\nPelaksana: ".$actor->name."\nPenerima: ".($record->customer->name ?? 'Warga')."\n".$record->request_number."\n".BotInput::rupiah($kind === 'cash' ? $record->amount : $record->value_snapshot)."\nKonfirmasi hanya jika ".($kind === 'cash' ? 'uang tunai' : 'paket').' sudah diterima warga. Nilai akan dicatat sebagai saldo keluar.', [BotContext::button($kind === 'cash' ? '✅ Ya, catat pembayaran' : '✅ Ya, catat penyerahan', 'service.complete', ['kind' => $kind, 'id' => $record->id]), BotContext::button('↩️ Periksa lagi', 'service.show', ['kind' => $kind, 'id' => $record->id])]);
     }
 
     /** @param array<string, mixed> $p */
@@ -199,13 +202,18 @@ final class ServiceTelegramBot
         $actor = $ctx->actor('bendahara');
         if ($command === 'service.report') {
             $ctx->state('menu');
-            $ctx->say('Pilih periode pembayaran sendiri yang sudah dicatat.', [BotContext::button('Tujuh hari terakhir', 'service.report.period', ['start' => today()->subDays(6)->toDateString(), 'end' => today()->addDay()->toDateString()]), BotContext::button('Bulan ini', 'service.report.period', ['start' => today()->startOfMonth()->toDateString(), 'end' => today()->addDay()->toDateString()]), BotContext::button('Rentang tanggal', 'service.report.custom')]);
+            $ctx->say('📊 Pilih periode pembayaran sendiri yang sudah dicatat.', [
+                BotContext::button('📅 Tujuh hari terakhir', 'service.report.period', ['start' => today()->subDays(6)->toDateString(), 'end' => today()->addDay()->toDateString()]),
+                BotContext::button('📅 Bulan ini', 'service.report.period', ['start' => today()->startOfMonth()->toDateString(), 'end' => today()->addDay()->toDateString()]),
+                BotContext::button('📅 Rentang tanggal', 'service.report.custom'),
+                BotContext::button('🏠 Menu', 'menu'),
+            ]);
 
             return;
         }
         if ($command === 'service.report.custom') {
             $ctx->state('service.report.period');
-            $ctx->say('Kirim tanggal mulai dan akhir: DD/MM/YYYY DD/MM/YYYY. Maksimal 366 hari.');
+            $ctx->say('📅 Kirim tanggal mulai dan akhir: DD/MM/YYYY DD/MM/YYYY. Maksimal 366 hari.');
 
             return;
         }
@@ -225,11 +233,11 @@ final class ServiceTelegramBot
         }
         $ctx->state('menu');
         if ($command === 'service.report.file') {
-            $ctx->file(['kind' => 'report', 'start' => $start, 'end' => $end, 'caption' => 'Laporan pembayaran tunai sendiri. Simpan berkas secara pribadi.']);
+            $ctx->file(['kind' => 'report', 'start' => $start, 'end' => $end, 'caption' => '📊 Laporan pembayaran tunai sendiri. Simpan berkas secara pribadi.']);
 
             return;
         }
         $query = app(ReportQueryService::class)->query($actor, ['start' => $start, 'end' => $end], 'withdrawals');
-        $ctx->say('Pembayaran sendiri: '.(clone $query)->count().' transaksi · '.BotInput::rupiah((int) $query->sum('amount')), [BotContext::button('Kirim Excel', 'service.report.file', ['start' => $start, 'end' => $end]), BotContext::button('Menu', 'menu')]);
+        $ctx->say('📊 Pembayaran sendiri: '.(clone $query)->count().' transaksi · '.BotInput::rupiah((int) $query->sum('amount')), [BotContext::button('📄 Kirim Excel', 'service.report.file', ['start' => $start, 'end' => $end]), BotContext::button('🏠 Menu', 'menu')]);
     }
 }

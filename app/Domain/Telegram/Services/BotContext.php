@@ -76,7 +76,7 @@ final class BotContext
     /** @param array<string, mixed> $data */
     public function file(array $data): void
     {
-        $this->say('Berkas sedang disiapkan. Pengiriman diproses oleh antrean; tidak perlu mengulang permintaan.');
+        $this->say('📄 Berkas sedang disiapkan. Pengiriman diproses oleh antrean; tidak perlu mengulang permintaan.');
         app(TelegramUi::class)->queue($this->telegramId, $this->link, 'reply:'.$this->updateId.':'.$this->sequence++, $data);
     }
 }

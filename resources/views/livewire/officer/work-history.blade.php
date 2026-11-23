@@ -45,7 +45,7 @@
                         @if ($record->correction)<p class="mt-2 text-body-sm text-text-secondary">Rincian di atas adalah setoran asli. Nilai akhir mengikuti koreksi resmi.</p>@endif
                     </details>
                 @elseif ($isPickup)
-                    <p class="text-body-sm text-text-secondary">Jadwal: {{ ($record->scheduled_date ?? $record->selected_date)->translatedFormat('d F Y') }}</p>
+                    <p class="text-body-sm text-text-secondary">Jadwal: {{ ($record->scheduled_date ?? $record->selected_date)?->translatedFormat('d F Y') ?? 'Belum dijadwalkan' }}</p>
                     @if ($record->deposit)
                         <p class="font-semibold">{{ $record->deposit->deposit_number }} · Rp {{ number_format($record->deposit->effectiveTotalValue(), 0, ',', '.') }}</p>
                     @endif

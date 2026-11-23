@@ -90,12 +90,12 @@ it('lets the treasurer monitor but never claim digital transactions', function (
 it('keeps cash and digital history below the single Telegram withdrawal history entry', function (): void {
     Bot::text('10001', '/menu');
     Bot::click('10001', 'Riwayat');
-    expect(Bot::lastText('10001'))->toBe('Pilih riwayat.');
+    expect(Bot::lastText('10001'))->toBe('📜 Pilih riwayat.');
     Bot::click('10001', 'Pencairan');
-    expect(Bot::lastText('10001'))->toBe('Pilih metode pencairan.');
+    expect(Bot::lastText('10001'))->toBe('💵 Pilih metode pencairan.');
     Bot::button('10001', 'Digital (simulasi)');
     Bot::click('10001', 'Tunai');
-    expect(Bot::lastText('10001'))->toBe('Belum ada riwayat pada pilihan ini.');
+    expect(Bot::lastText('10001'))->toBe('📜 Belum ada riwayat pada pilihan ini.');
     expect(WithdrawalRequest::count())->toBe(0)->and(SandboxPayout::count())->toBe(0);
 });
 
@@ -103,14 +103,14 @@ it('keeps one withdrawal entry in the Telegram menu and shows both methods witho
     Bot::text('10001', '/menu');
     $message = TelegramOutbox::where('telegram_id', '10001')->where('kind', 'text')->latest('sequence')->firstOrFail();
     $labels = collect($message->payload['reply_markup']['inline_keyboard'])->flatten(1)->pluck('text');
-    expect($labels)->toContain('Cairkan saldo')->not->toContain('Digital (simulasi)');
+    expect($labels)->toContain('💵 Cairkan saldo')->not->toContain('💳 Digital (simulasi)');
     Bot::click('10001', 'Cairkan saldo');
-    expect(Bot::lastText('10001'))->toBe('Pilih metode pencairan.')
+    expect(Bot::lastText('10001'))->toBe('💵 Pilih metode pencairan.')
         ->and(TelegramConversation::whereKey('10001')->firstOrFail()->state)->toBe('citizen.withdrawal.method');
     Bot::button('10001', 'Tunai');
     Bot::button('10001', 'Digital (simulasi)');
     Bot::text('10001', '20000');
-    expect(Bot::lastText('10001'))->toBe('Pilih metode pencairan.')
+    expect(Bot::lastText('10001'))->toBe('💵 Pilih metode pencairan.')
         ->and(WithdrawalRequest::count())->toBe(0)->and(SandboxPayout::count())->toBe(0)
         ->and(BalanceHold::count())->toBe(0)->and(LedgerAccount::firstOrFail()->availableBalance())->toBe(75000);
 });

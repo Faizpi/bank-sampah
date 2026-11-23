@@ -14,6 +14,7 @@ use App\Support\StatusLabel;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\In;
 use Livewire\Attributes\Layout;
@@ -51,12 +52,17 @@ final class WithdrawalHistory extends Component
     /** @return array<string, list<string|In>> */
     protected function rules(): array
     {
+        $dateUntilRules = ['nullable', 'date'];
+        if (filled($this->dateFrom)) {
+            $dateUntilRules[] = 'after_or_equal:dateFrom';
+        }
+
         return [
             'method' => ['required', Rule::in(Schema::hasTable('sandbox_payouts') ? ['tunai', 'digital'] : ['tunai'])],
             'requestNumber' => ['nullable', 'string', 'max:100'],
             'status' => ['nullable', 'string', Rule::in(array_keys($this->statusOptions()))],
             'dateFrom' => ['nullable', 'date'],
-            'dateUntil' => ['nullable', 'date', 'after_or_equal:dateFrom'],
+            'dateUntil' => $dateUntilRules,
         ];
     }
 
@@ -65,7 +71,6 @@ final class WithdrawalHistory extends Component
         if ($property === 'method') {
             $this->status = '';
         }
-        $this->validateOnly($property);
         $this->resetPage();
     }
 
@@ -94,21 +99,44 @@ final class WithdrawalHistory extends Component
 
     public function render(): View
     {
-        $filters = $this->validate();
+        if (! in_array($this->method, ['tunai', 'digital'], true) || ($this->method === 'digital' && ! Schema::hasTable('sandbox_payouts'))) {
+            $this->method = 'tunai';
+        }
+
+        $validator = Validator::make([
+            'method' => $this->method,
+            'requestNumber' => $this->requestNumber,
+            'status' => $this->status,
+            'dateFrom' => $this->dateFrom,
+            'dateUntil' => $this->dateUntil,
+        ], $this->rules());
+
+        if ($validator->fails()) {
+            $this->setErrorBag($validator->errors());
+            $filters = [
+                'requestNumber' => $validator->errors()->has('requestNumber') ? null : ($this->requestNumber !== '' ? $this->requestNumber : null),
+                'status' => $validator->errors()->has('status') ? null : ($this->status !== '' ? $this->status : null),
+                'dateFrom' => $validator->errors()->has('dateFrom') ? null : ($this->dateFrom !== '' ? $this->dateFrom : null),
+                'dateUntil' => $validator->errors()->has('dateUntil') ? null : ($this->dateUntil !== '' ? $this->dateUntil : null),
+            ];
+        } else {
+            $this->resetErrorBag();
+            $filters = $validator->validated();
+        }
 
         $actor = auth()->user();
         abort_unless($actor instanceof User && $actor->hasRole('warga') && app(PermissionChecker::class)->allows($actor, 'withdrawal.view'), 403);
         $query = $this->method === 'digital'
             ? app(PayoutAccess::class)->visibleFor($actor)
             : WithdrawalRequest::query()->where('customer_id', $actor->id);
-        if ($filters['status']) {
+        if (filled($filters['status'] ?? null)) {
             $query->whereIn('status', $this->method === 'digital' && $filters['status'] === 'processing'
                 ? ['queued', 'dispatching', 'pending'] : [$filters['status']]);
         }
         $records = $query
-            ->when($filters['requestNumber'], static fn (Builder $query, string $number) => $query->where('request_number', 'like', "%{$number}%"))
-            ->when($filters['dateFrom'], static fn (Builder $query, string $date) => $query->whereDate('created_at', '>=', $date))
-            ->when($filters['dateUntil'], static fn (Builder $query, string $date) => $query->whereDate('created_at', '<=', $date))
+            ->when($filters['requestNumber'] ?? null, static fn (Builder $query, string $number) => $query->where('request_number', 'like', "%{$number}%"))
+            ->when($filters['dateFrom'] ?? null, static fn (Builder $query, string $date) => $query->whereDate('created_at', '>=', $date))
+            ->when($filters['dateUntil'] ?? null, static fn (Builder $query, string $date) => $query->whereDate('created_at', '<=', $date))
             ->latest()
             ->paginate(10);
 

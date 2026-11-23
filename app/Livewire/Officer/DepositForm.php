@@ -60,9 +60,16 @@ final class DepositForm extends Component
 
         $customerId = (string) $customerId;
         $visibleCustomers = app(VisibleUsers::class)->queryFor($actor)->where('role', 'warga');
+        $customerNumbers = [$customerId];
+        if (preg_match('/^CST-([0-9]{8})$/', $customerId, $matches) === 1 && (int) $matches[1] > 0) {
+            $numeric = (int) $matches[1];
+            $customerNumbers[] = 'CST-UJI-'.str_pad((string) $numeric, 4, '0', STR_PAD_LEFT);
+            $customerNumbers[] = 'SH-'.$numeric;
+            $customerNumbers[] = 'SH-'.str_pad((string) $numeric, 4, '0', STR_PAD_LEFT);
+        }
         $customer = ctype_digit($customerId)
             ? $visibleCustomers->whereKey((int) $customerId)->first()
-            : $visibleCustomers->whereHas('customerProfile', static fn ($profile) => $profile->where('customer_number', $customerId))->first();
+            : $visibleCustomers->whereHas('customerProfile', static fn ($profile) => $profile->whereIn('customer_number', array_values(array_unique($customerNumbers))))->first();
         abort_unless($customer instanceof User, 404);
         $resolvedCustomerId = (int) $customer->id;
 

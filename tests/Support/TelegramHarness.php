@@ -66,7 +66,9 @@ final class TelegramHarness
         foreach (TelegramOutbox::query()->where('telegram_id', $telegramId)->orderByDesc('sequence')->get() as $message) {
             foreach ($message->payload['reply_markup']['inline_keyboard'] ?? [] as $row) {
                 foreach ($row as $button) {
-                    if ($button['text'] === $label && isset($button['callback_data'])) {
+                    $text = (string) ($button['text'] ?? '');
+                    $stripped = preg_replace('/^[^A-Za-z0-9]+/u', '', $text) ?? $text;
+                    if (($text === $label || $stripped === $label) && isset($button['callback_data'])) {
                         return $button['callback_data'];
                     }
                 }

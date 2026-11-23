@@ -51,7 +51,9 @@ final class OfficerTelegramBot
         if ($command === 'officer.drafts') {
             $rows = Deposit::query()->with('customer')->where('staff_id', $actor->id)->where('status', Deposit::STATUS_DRAFT)->latest('id')->limit(10)->get();
             $ctx->state('menu');
-            $ctx->say($rows->isEmpty() ? 'Tidak ada draf setoran.' : 'Pilih draf milik Anda.', $rows->map(fn ($row): array => BotContext::button($row->customer?->name.' · '.$row->deposit_number, 'officer.resume', ['id' => $row->id]))->all());
+            $buttons = $rows->map(fn ($row): array => BotContext::button(($row->customer->name ?? 'Warga').' · '.$row->deposit_number, 'officer.resume', ['id' => $row->id]))->all();
+            $buttons[] = BotContext::button('🏠 Menu', 'menu');
+            $ctx->say($rows->isEmpty() ? '📝 Tidak ada draf setoran.' : '📝 Pilih draf milik Anda.', $buttons);
 
             return;
         }
@@ -62,7 +64,7 @@ final class OfficerTelegramBot
                 $this->ownedMobile($actor, $mobileId);
             }
             $ctx->state('officer.customer', ['mobile_id' => $mobileId, 'items' => [], 'photos' => []]);
-            $ctx->say('Ketik nama atau nomor nasabah. Jika hasil lebih dari satu, pilih nama dan nomor yang benar.');
+            $ctx->say('🔍 Ketik nama atau nomor nasabah. Jika hasil lebih dari satu, pilih nama dan nomor yang benar.');
 
             return;
         }
@@ -95,22 +97,22 @@ final class OfficerTelegramBot
             }
             $data['pending_type'] = $type->id;
             $ctx->state('officer.condition', $data);
-            $ctx->say('Pilih kondisi '.$type->name.'.', $type->conditions->where('is_active', true)->map(fn ($condition): array => BotContext::button($condition->name, 'officer.condition', ['id' => $condition->id]))->values()->all());
+            $ctx->say('♻️ Pilih kondisi '.$type->name.'.', $type->conditions->where('is_active', true)->map(fn ($condition): array => BotContext::button($condition->name, 'officer.condition', ['id' => $condition->id]))->values()->all());
         } elseif ($command === 'officer.condition') {
             $type = app(PublicWasteCatalog::class)->visibleTypes()->findOrFail((int) $data['pending_type']);
             $data['pending_condition'] = $type->conditions()->where('is_active', true)->findOrFail((int) $p['id'])->id;
             $ctx->state('officer.weight', $data);
-            $ctx->say('Masukkan berat aktual dalam kg. Contoh: 1,25.');
+            $ctx->say('⚖️ Masukkan berat aktual dalam kg. Contoh: 1,25.');
         } elseif ($command === 'officer.review') {
             $this->review($ctx, $actor, $data);
         } elseif ($command === 'officer.photo') {
             $ctx->state('officer.photo', $data);
-            $ctx->say('Kirim satu foto bukti jika ada. Foto tidak wajib.', [BotContext::button('Tinjau setoran', 'officer.review')]);
+            $ctx->say('📷 Kirim satu foto bukti jika ada. Foto tidak wajib.', [BotContext::button('📋 Tinjau setoran', 'officer.review')]);
         } elseif ($command === 'officer.finalize') {
             abort_unless($ctx->conversation->state === 'officer.review', 422);
             $quote = $this->quote($data);
             if (($data['quote'] ?? null) !== $quote) {
-                $ctx->say('Harga berubah. Periksa kembali ringkasan terbaru sebelum mencatat.');
+                $ctx->say('⚠️ Harga berubah. Periksa kembali ringkasan terbaru sebelum mencatat.');
                 $this->review($ctx, $actor, $data);
 
                 return;
@@ -133,7 +135,7 @@ final class OfficerTelegramBot
             }
             abort_unless($deposit instanceof Deposit, 422);
             $ctx->state('menu');
-            $ctx->say('Setoran tercatat: '.$deposit->deposit_number."\n".StatusLabel::for($deposit->status).' · '.BotInput::rupiah($deposit->effectiveTotalValue()), [BotContext::button('Riwayat pekerjaan', 'officer.history', ['kind' => 'deposit']), BotContext::button('Menu', 'menu')]);
+            $ctx->say('✅ Setoran tercatat: '.$deposit->deposit_number."\n".StatusLabel::for($deposit->status).' · '.BotInput::rupiah($deposit->effectiveTotalValue()), [BotContext::button('📋 Riwayat pekerjaan', 'officer.history', ['kind' => 'deposit']), BotContext::button('🏠 Menu', 'menu')]);
         } else {
             $this->input($ctx, $actor, $payload);
         }
@@ -147,7 +149,7 @@ final class OfficerTelegramBot
         if ($ctx->conversation->state === 'officer.customer') {
             $mobile = empty($data['mobile_id']) ? null : $this->ownedMobile($actor, (int) $data['mobile_id']);
             $matches = app(SearchCustomers::class)->search($actor, $text, 10, $mobile);
-            $ctx->say($matches === [] ? 'Warga tidak ditemukan. Periksa nama/nomor dan area tugas.' : 'Pilih warga yang namanya sudah sesuai.', array_map(fn ($match): array => BotContext::button($match->name.' · '.$match->maskedNumber(), 'officer.customer', ['id' => $match->userId]), $matches));
+            $ctx->say($matches === [] ? '🔍 Warga tidak ditemukan. Periksa nama/nomor dan area tugas.' : '👤 Pilih warga yang namanya sudah sesuai.', array_map(fn ($match): array => BotContext::button($match->name.' · '.$match->maskedNumber(), 'officer.customer', ['id' => $match->userId]), $matches));
         } elseif ($ctx->conversation->state === 'officer.weight') {
             if (count($data['items']) >= 20) {
                 throw ValidationException::withMessages(['items' => 'Maksimal dua puluh baris timbang.']);
@@ -173,7 +175,7 @@ final class OfficerTelegramBot
             $ctx->state('menu');
             $this->pickup($ctx, $actor, 'officer.pickup.show', ['id' => $pickup->id]);
         } else {
-            $ctx->say('Gunakan tombol pada pesan terbaru atau /menu.');
+            $ctx->say('ℹ️ Gunakan tombol pada pesan terbaru atau /menu.');
         }
     }
 
@@ -188,12 +190,12 @@ final class OfficerTelegramBot
         $ctx->state('officer.types', $data);
         $buttons = $types->forPage($page, 6)->map(fn ($type): array => BotContext::button($type->name, 'officer.type', ['id' => $type->id]))->values()->all();
         if ($types->count() > $page * 6) {
-            $buttons[] = BotContext::button('Jenis berikutnya', 'officer.types', ['page' => $page + 1]);
+            $buttons[] = BotContext::button('➡️ Jenis berikutnya', 'officer.types', ['page' => $page + 1]);
         }
         if (! empty($data['items'])) {
-            $buttons[] = BotContext::button('Tinjau', 'officer.review');
+            $buttons[] = BotContext::button('📋 Tinjau', 'officer.review');
         }
-        $ctx->say('Pilih jenis sampah yang ditimbang.', $buttons);
+        $ctx->say('♻️ Pilih jenis sampah yang ditimbang.', $buttons);
     }
 
     /** @param array<string, mixed> $data
@@ -226,7 +228,7 @@ final class OfficerTelegramBot
         $data['quote'] = $quote;
         $customer = User::query()->findOrFail((int) $data['customer_id']);
         $ctx->state('officer.review', $data);
-        $ctx->say('Petugas: '.$actor->name."\nWarga: ".$customer->name."\n".implode("\n", $quote['lines'])."\nTotal: ".BotInput::rupiah($quote['total'])."\nPeriksa hasil timbang sebelum mencatat.", [BotContext::button('Tambah jenis', 'officer.types'), BotContext::button('Foto opsional', 'officer.photo'), BotContext::button('Data benar (catat setoran)', 'officer.finalize'), BotContext::button('Batal isi', 'cancel-input')]);
+        $ctx->say("📋 Ringkasan Setoran\nPetugas: ".$actor->name."\nWarga: ".$customer->name."\n".implode("\n", $quote['lines'])."\nTotal: ".BotInput::rupiah($quote['total'])."\nPeriksa hasil timbang sebelum mencatat.", [BotContext::button('➕ Tambah jenis', 'officer.types'), BotContext::button('📷 Foto opsional', 'officer.photo'), BotContext::button('✅ Data benar (catat setoran)', 'officer.finalize'), BotContext::button('❌ Batal isi', 'cancel-input')]);
     }
 
     /** @param array<string, mixed> $p */
@@ -237,12 +239,13 @@ final class OfficerTelegramBot
             ->when($mine, fn ($q) => $q->where('assigned_staff_id', $actor->id)->whereIn('status', [PickupStatus::Scheduled, PickupStatus::EnRoute, PickupStatus::PickedUp]))
             ->when(! $mine, fn ($q) => $q->where('status', PickupStatus::Waiting))->orderBy('selected_date')->paginate(5, ['*'], 'page', max(1, (int) ($p['page'] ?? 1)));
         $ctx->state('menu');
-        $buttons = $rows->getCollection()->map(fn ($row): array => BotContext::button($row->customer->name, 'officer.pickup.show', ['id' => $row->id]))->all();
-        $buttons[] = BotContext::button($mine ? 'Menunggu' : 'Tugas saya', 'officer.pickups', ['mine' => ! $mine]);
+        $buttons = $rows->getCollection()->map(fn ($row): array => BotContext::button($row->customer->name ?? 'Warga', 'officer.pickup.show', ['id' => $row->id]))->all();
+        $buttons[] = BotContext::button($mine ? '⏳ Menunggu' : '📌 Tugas saya', 'officer.pickups', ['mine' => ! $mine]);
         if ($rows->hasMorePages()) {
-            $buttons[] = BotContext::button('Berikutnya', 'officer.pickups', ['mine' => $mine, 'page' => $rows->currentPage() + 1]);
+            $buttons[] = BotContext::button('➡️ Berikutnya', 'officer.pickups', ['mine' => $mine, 'page' => $rows->currentPage() + 1]);
         }
-        $ctx->say($rows->isEmpty() ? 'Tidak ada penjemputan pada pilihan ini.' : $rows->getCollection()->map(fn ($row): string => $row->request_number.' · '.$row->customer->name.' · '.$row->selected_date->format('d/m/Y'))->implode("\n"), $buttons);
+        $buttons[] = BotContext::button('🏠 Menu', 'menu');
+        $ctx->say($rows->isEmpty() ? '🚛 Tidak ada penjemputan pada pilihan ini.' : "🚛 Daftar Penjemputan\n".$rows->getCollection()->map(fn ($row): string => $row->request_number.' · '.($row->customer->name ?? 'Warga').' · '.$row->selected_date->format('d/m/Y'))->implode("\n"), $buttons);
     }
 
     private function ownedPickup(User $actor, int $id): PickupRequest
@@ -258,7 +261,7 @@ final class OfficerTelegramBot
             $ctx->actor('petugas');
             if (in_array($command, ['officer.pickup.release', 'officer.pickup.exception'], true)) {
                 $ctx->state($command, ['pickup_id' => $pickup->id]);
-                $ctx->say('Jelaskan alasan/kendala minimal 10 karakter.');
+                $ctx->say('📝 Jelaskan alasan/kendala minimal 10 karakter.');
 
                 return;
             }
@@ -273,21 +276,21 @@ final class OfficerTelegramBot
         $buttons = [];
         $locked = $pickup->getAttribute('exception_reported_at') && ! $pickup->getAttribute('exception_resolved_at');
         if (! $locked && $pickup->status === PickupStatus::Waiting) {
-            $buttons[] = BotContext::button('Ambil tugas', 'officer.pickup.claim', ['id' => $pickup->id]);
+            $buttons[] = BotContext::button('✅ Ambil tugas', 'officer.pickup.claim', ['id' => $pickup->id]);
         } elseif (! $locked && $pickup->assigned_staff_id === $actor->id && ! $pickup->isTerminal()) {
             $next = match ($pickup->status) {
-                PickupStatus::Scheduled => BotContext::button('Mulai perjalanan', 'officer.pickup.begin', ['id' => $pickup->id]),
-                PickupStatus::EnRoute => BotContext::button('Sampah sudah dijemput', 'officer.pickup.collected', ['id' => $pickup->id]),
-                default => BotContext::button('Catat hasil timbang', 'officer.pickup.weigh', ['id' => $pickup->id]),
+                PickupStatus::Scheduled => BotContext::button('🚛 Mulai perjalanan', 'officer.pickup.begin', ['id' => $pickup->id]),
+                PickupStatus::EnRoute => BotContext::button('📦 Sampah sudah dijemput', 'officer.pickup.collected', ['id' => $pickup->id]),
+                default => BotContext::button('⚖️ Catat hasil timbang', 'officer.pickup.weigh', ['id' => $pickup->id]),
             };
             $buttons[] = $next;
             if ($pickup->status !== PickupStatus::PickedUp) {
-                $buttons[] = BotContext::button('Lepas tugas', 'officer.pickup.release', ['id' => $pickup->id]);
+                $buttons[] = BotContext::button('↩️ Lepas tugas', 'officer.pickup.release', ['id' => $pickup->id]);
             }
-            $buttons[] = BotContext::button('Laporkan ketidakpastian', 'officer.pickup.exception', ['id' => $pickup->id]);
+            $buttons[] = BotContext::button('⚠️ Laporkan ketidakpastian', 'officer.pickup.exception', ['id' => $pickup->id]);
         }
-        $buttons[] = BotContext::button('Menu', 'menu');
-        $ctx->say($pickup->request_number."\n".$pickup->customer->name."\n".$pickup->address."\n".$pickup->selected_date->format('d/m/Y').' · '.StatusLabel::for($pickup->status).($locked ? "\nTugas dikunci. Jangan ulangi serah fisik." : ''), $buttons);
+        $buttons[] = BotContext::button('🏠 Menu', 'menu');
+        $ctx->say('🚛 '.$pickup->request_number."\n".($pickup->customer->name ?? 'Warga')."\n".$pickup->address."\n".$pickup->selected_date->format('d/m/Y').' · '.StatusLabel::for($pickup->status).($locked ? "\n⚠️ Tugas dikunci. Jangan ulangi serah fisik." : ''), $buttons);
     }
 
     private function ownedMobile(User $actor, int $id): MobileService
@@ -304,9 +307,10 @@ final class OfficerTelegramBot
             $ctx->state('menu');
             $buttons = $rows->getCollection()->map(fn ($row): array => BotContext::button($row->point, 'officer.mobile.show', ['id' => $row->id]))->all();
             if ($rows->hasMorePages()) {
-                $buttons[] = BotContext::button('Berikutnya', 'officer.mobile', ['page' => $rows->currentPage() + 1]);
+                $buttons[] = BotContext::button('➡️ Berikutnya', 'officer.mobile', ['page' => $rows->currentPage() + 1]);
             }
-            $ctx->say($rows->isEmpty() ? 'Belum ada jadwal yang menugaskan Anda.' : 'Pilih layanan keliling.', $buttons);
+            $buttons[] = BotContext::button('🏠 Menu', 'menu');
+            $ctx->say($rows->isEmpty() ? '🚐 Belum ada jadwal yang menugaskan Anda.' : '🚐 Pilih layanan keliling.', $buttons);
 
             return;
         }
@@ -318,18 +322,18 @@ final class OfficerTelegramBot
         }
         $ctx->state('menu');
         $recap = $operations->recap($actor, $service);
-        $buttons = [BotContext::button('Menu', 'menu')];
+        $buttons = [BotContext::button('🏠 Menu', 'menu')];
         if ($command === 'officer.mobile.close') {
-            $buttons[] = BotContext::button('Ya, tutup layanan', 'officer.mobile.close.confirm', ['id' => $service->id]);
+            $buttons[] = BotContext::button('✅ Ya, tutup layanan', 'officer.mobile.close.confirm', ['id' => $service->id]);
         } elseif ($service->status === MobileServiceStatus::Published) {
-            $buttons[] = BotContext::button('Buka layanan', 'officer.mobile.open', ['id' => $service->id]);
+            $buttons[] = BotContext::button('🚐 Buka layanan', 'officer.mobile.open', ['id' => $service->id]);
         } elseif ($service->status === MobileServiceStatus::Open) {
             if ($service->isOpen() && ! $service->isFull()) {
-                $buttons[] = BotContext::button('Catat setoran keliling', 'officer.deposit', ['mobile' => $service->id]);
+                $buttons[] = BotContext::button('⚖️ Catat setoran keliling', 'officer.deposit', ['mobile' => $service->id]);
             }
-            $buttons[] = BotContext::button('Tinjau dan tutup', 'officer.mobile.close', ['id' => $service->id]);
+            $buttons[] = BotContext::button('🔒 Tinjau dan tutup', 'officer.mobile.close', ['id' => $service->id]);
         }
-        $ctx->say($service->point.' · '.StatusLabel::for($service->status)."\n".$service->starts_at->format('d/m/Y H:i').'–'.$service->ends_at->format('H:i')."\nSisa kapasitas: ".$service->remainingCapacity()."\nRekap: ".$recap['transaction_count'].' setoran · '.$recap['total_weight_kg'].' kg · '.BotInput::rupiah($recap['total_value']), $buttons);
+        $ctx->say('🚐 '.$service->point.' · '.StatusLabel::for($service->status)."\n".$service->starts_at->format('d/m/Y H:i').'–'.$service->ends_at->format('H:i')."\nSisa kapasitas: ".$service->remainingCapacity()."\nRekap: ".$recap['transaction_count'].' setoran · '.$recap['total_weight_kg'].' kg · '.BotInput::rupiah($recap['total_value']), $buttons);
     }
 
     /** @param array<string, mixed> $p */
@@ -337,7 +341,12 @@ final class OfficerTelegramBot
     {
         $ctx->state('menu');
         if (! isset($p['kind'])) {
-            $ctx->say('Pilih riwayat pekerjaan sendiri.', [BotContext::button('Setoran', 'officer.history', ['kind' => 'deposit']), BotContext::button('Penjemputan', 'officer.history', ['kind' => 'pickup']), BotContext::button('Sembako', 'officer.history', ['kind' => 'grocery'])]);
+            $ctx->say('📋 Pilih riwayat pekerjaan sendiri.', [
+                BotContext::button('⚖️ Setoran', 'officer.history', ['kind' => 'deposit']),
+                BotContext::button('🚛 Penjemputan', 'officer.history', ['kind' => 'pickup']),
+                BotContext::button('🛒 Sembako', 'officer.history', ['kind' => 'grocery']),
+                BotContext::button('🏠 Menu', 'menu'),
+            ]);
 
             return;
         }
@@ -351,10 +360,10 @@ final class OfficerTelegramBot
         foreach ($rows as $row) {
             $lines[] = ($kind === 'deposit' ? $row->deposit_number.' · '.BotInput::rupiah($row->effectiveTotalValue()) : $row->request_number).' · '.StatusLabel::for($row->status);
         }
-        $buttons = [BotContext::button('Menu', 'menu')];
+        $buttons = [BotContext::button('🏠 Menu', 'menu')];
         if ($rows->hasMorePages()) {
-            $buttons[] = BotContext::button('Berikutnya', 'officer.history', ['kind' => $kind, 'page' => $rows->currentPage() + 1]);
+            $buttons[] = BotContext::button('➡️ Berikutnya', 'officer.history', ['kind' => $kind, 'page' => $rows->currentPage() + 1]);
         }
-        $ctx->say($lines === [] ? 'Belum ada riwayat pekerjaan pada pilihan ini.' : implode("\n", $lines), $buttons);
+        $ctx->say($lines === [] ? '📋 Belum ada riwayat pekerjaan pada pilihan ini.' : "📋 Riwayat Pekerjaan\n".implode("\n", $lines), $buttons);
     }
 }

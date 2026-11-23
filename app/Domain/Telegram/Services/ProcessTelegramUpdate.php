@@ -60,7 +60,7 @@ final class ProcessTelegramUpdate
                 $payload = $update->payload;
                 if (isset($payload['link_hash'])) {
                     app(TelegramLinkService::class)->claim((string) $payload['link_hash'], $update->telegram_id, (string) ($payload['name'] ?? 'Telegram'));
-                    app(TelegramUi::class)->reply($update->telegram_id, null, 'link:'.$id, 'Telegram sudah dikenali. Kembali ke halaman Profil → Telegram di website, periksa akun Telegram yang tampil, lalu konfirmasi penautan.');
+                    app(TelegramUi::class)->reply($update->telegram_id, null, 'link:'.$id, '🔗 Telegram sudah dikenali. Kembali ke halaman Profil → Telegram di website, periksa akun Telegram yang tampil, lalu konfirmasi penautan.');
                 } else {
                     if ($link !== null) {
                         app(TelegramAccess::class)->actor($link);
@@ -94,15 +94,15 @@ final class ProcessTelegramUpdate
                 $update->forceFill(['status' => 'processed', 'payload' => [], 'processed_at' => now(), 'error_code' => null])->save();
             }, 5);
         } catch (ValidationException|AuthorizationException|ModelNotFoundException|InvalidValue|HttpExceptionInterface $exception) {
-            $text = $exception instanceof ValidationException ? implode("\n", array_map(static fn (array $messages): string => implode(' ', $messages), $exception->errors())) : 'Akses atau status sudah berubah. Ketik /menu untuk memeriksa kembali. Jangan mengulang serah fisik.';
+            $text = $exception instanceof ValidationException ? '⚠️ '.implode("\n", array_map(static fn (array $messages): string => implode(' ', $messages), $exception->errors())) : '⚠️ Akses atau status sudah berubah. Ketik /menu untuk memeriksa kembali. Jangan mengulang serah fisik.';
             $this->fail($update, $text, true);
         } catch (TelegramApiFailure $exception) {
             $update->refresh()->forceFill(['error_code' => $exception->errorCode])->save();
-            $this->fail($update, 'Foto belum dapat digunakan. Periksa ukuran/formatnya, lalu kirim ulang atau lewati foto. Data transaksi belum dicatat dari foto ini.', true);
+            $this->fail($update, '⚠️ Foto belum dapat digunakan. Periksa ukuran/formatnya, lalu kirim ulang atau lewati foto. Data transaksi belum dicatat dari foto ini.', true);
         } catch (Throwable $exception) {
             // Keep evidence without serializing an HTTP exception, user text, or credential.
             $update->refresh()->forceFill(['attempts' => $update->attempts + 1, 'status' => $update->attempts >= 2 ? 'failed' : 'pending', 'error_code' => mb_substr(class_basename($exception), 0, 80)])->save();
-            $this->fail($update, 'Permintaan belum dapat ditampilkan. Periksa status melalui /menu sebelum mencoba lagi. Jangan mengulang penyerahan uang atau paket.', false);
+            $this->fail($update, '⚠️ Permintaan belum dapat ditampilkan. Periksa status melalui /menu sebelum mencoba lagi. Jangan mengulang penyerahan uang atau paket.', false);
         }
     }
 

@@ -44,7 +44,7 @@ final class CustomerProfile extends Model
     {
         $raw = (string) $this->customer_number;
 
-        if (preg_match('/^SH-([0-9]+)$/', $raw, $matches)) {
+        if (preg_match('/^(?:SH|CST-UJI)-([0-9]{1,8})$/', $raw, $matches)) {
             $raw = 'CST-'.str_pad($matches[1], 8, '0', STR_PAD_LEFT);
         }
 

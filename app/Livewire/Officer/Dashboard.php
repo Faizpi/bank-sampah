@@ -98,13 +98,13 @@ final class Dashboard extends Component
         $urgentPickup = $pickups->visibleFor($actor)->with('customer')->where('assigned_staff_id', $actor->id)->whereIn('status', $pickupStatuses)->whereDate('scheduled_date', '<=', today())->orderBy('scheduled_date')->first();
         $openMobile = MobileService::query()->whereHas('staff', fn (Builder $staff): Builder => $staff->whereKey($actor->id))->where('status', MobileServiceStatus::Open)->orderBy('ends_at')->first();
         $priorityTask = $urgentPickup !== null
-            ? ['label' => $urgentPickup->scheduled_date->isBefore(today()) ? 'Penjemputan terlambat' : 'Penjemputan hari ini', 'description' => $urgentPickup->customer->name.' · '.$urgentPickup->address, 'href' => route('officer.pickup.task', $urgentPickup)]
+            ? ['label' => $urgentPickup->scheduled_date?->isBefore(today()) ? 'Penjemputan terlambat' : 'Penjemputan hari ini', 'description' => ($urgentPickup->customer->name ?? 'Warga').' · '.$urgentPickup->address, 'href' => route('officer.pickup.task', $urgentPickup)]
             : ($openMobile !== null ? ['label' => $openMobile->ends_at->isPast() ? 'Tutup layanan yang sudah berakhir' : 'Layanan keliling sedang dibuka', 'description' => $openMobile->point, 'href' => route('officer.mobile-services')] : null);
 
-        $tasks = $query->paginate(10, ['*'], 'officerTasks');
+        $tasks = (clone $query)->paginate(10, ['*'], 'officerTasks');
         if ($tasks->currentPage() > $tasks->lastPage()) {
             $this->setPage($tasks->lastPage(), 'officerTasks');
-            $tasks = $query->paginate(10, ['*'], 'officerTasks');
+            $tasks = (clone $query)->paginate(10, ['*'], 'officerTasks');
         }
 
         return view('livewire.officer.dashboard', [

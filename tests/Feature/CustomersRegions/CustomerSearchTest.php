@@ -14,10 +14,12 @@ use App\Domain\CustomersRegions\Support\RegionMutationGuard;
 use App\Domain\Identity\Models\CustomerProfile;
 use App\Domain\Identity\Models\StaffProfile;
 use App\Domain\Identity\Models\StaffServiceArea;
+use App\Livewire\Officer\DepositForm;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
+use Livewire\Livewire;
 use Tests\RoleFixtures;
 use Tests\TestCase;
 
@@ -142,6 +144,46 @@ final class CustomerSearchTest extends TestCase
 
         $this->expectException(ValidationException::class);
         app(SearchCustomers::class)->search($actor->fresh(), str_repeat('x', 121));
+    }
+
+    public function test_search_and_deposit_form_normalize_legacy_uji_customer_numbers_and_skip_corrupted_rows(): void
+    {
+        $rt = $this->regionalFixture()[0];
+        $area = ServiceArea::query()->create(['name' => 'Area Uji Lapangan']);
+        app(ManageRegions::class)->updateServiceArea($this->regionManager(), $area, $area->name, [$rt]);
+
+        $officer = RoleFixtures::assign(
+            User::factory()->create(['name' => 'Petugas Uji']),
+            [],
+            'petugas',
+        );
+        StaffProfile::factory()->for($officer)->create(['service_area_id' => $area->id]);
+
+        $legacyCustomer = User::factory()->create(['name' => 'Warga Uji 6']);
+        CustomerProfile::factory()->for($legacyCustomer)->create([
+            'customer_number' => 'CST-UJI-0006',
+            'rt_id' => $rt->id,
+        ]);
+
+        $corruptedCustomer = User::factory()->create(['name' => 'Warga Uji Rusak']);
+        CustomerProfile::factory()->for($corruptedCustomer)->create([
+            'customer_number' => 'TIDAK-VALID',
+            'rt_id' => $rt->id,
+        ]);
+
+        $byName = app(SearchCustomers::class)->search($officer->fresh(), 'Warga Uji');
+        self::assertCount(1, $byName);
+        self::assertSame($legacyCustomer->id, $byName[0]->userId);
+        self::assertSame('CST-00000006', $byName[0]->number->value());
+
+        $byCanonical = app(SearchCustomers::class)->search($officer->fresh(), 'CST-00000006');
+        self::assertCount(1, $byCanonical);
+        self::assertSame($legacyCustomer->id, $byCanonical[0]->userId);
+
+        $this->actingAs($officer->fresh());
+        Livewire::test(DepositForm::class, ['customerId' => 'CST-00000006'])
+            ->assertSet('depositCustomerId', $legacyCustomer->id)
+            ->assertSee('Warga Uji 6');
     }
 
     /** @return array{Rt, Rt} */

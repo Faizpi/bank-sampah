@@ -117,6 +117,42 @@ final class TransactionHistoryTest extends TestCase
         }
     }
 
+    public function test_grocery_history_renders_every_grocery_status_without_error(): void
+    {
+        $citizen = $this->citizenWithPermissions(['grocery.view']);
+        foreach (GroceryStatus::cases() as $index => $status) {
+            $this->redemption($citizen, 'GRC-STATUS-00'.($index + 1), $status, '2026-08-10', 'Paket '.$status->value);
+        }
+
+        $response = $this->actingAs($citizen)->get(route('citizen.grocery-history'))->assertOk();
+        foreach (GroceryStatus::cases() as $index => $status) {
+            $response->assertSee('GRC-STATUS-00'.($index + 1));
+        }
+    }
+
+    public function test_history_date_filters_do_not_crash_when_date_until_is_set_first_or_range_is_inverted(): void
+    {
+        $citizen = $this->citizenWithPermissions(['deposit.view', 'withdrawal.view', 'grocery.view']);
+        $this->redemption($citizen, 'GRC-TGL-001', GroceryStatus::Waiting, '2026-08-10', 'Paket Beras');
+        $this->withdrawal($citizen, 'WDR-TGL-001', WithdrawalStatus::Waiting, '2026-08-10');
+
+        Livewire::actingAs($citizen)
+            ->test(GroceryHistory::class)
+            ->set('dateUntil', '2026-08-15')
+            ->assertHasNoErrors()
+            ->assertSee('GRC-TGL-001')
+            ->set('dateFrom', '2026-08-20')
+            ->assertHasErrors(['dateUntil']);
+
+        Livewire::actingAs($citizen)
+            ->test(WithdrawalHistory::class)
+            ->set('dateUntil', '2026-08-15')
+            ->assertHasNoErrors()
+            ->assertSee('WDR-TGL-001')
+            ->set('dateFrom', '2026-08-20')
+            ->assertHasErrors(['dateUntil']);
+    }
+
     public function test_history_routes_deny_users_without_the_required_permissions(): void
     {
         $citizen = User::factory()->create(['role' => 'petugas']);

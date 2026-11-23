@@ -237,3 +237,26 @@ it('opens weighs recaps and closes only an assigned mobile service', function ()
     Bot::click('10002', 'Ya, tutup layanan');
     expect($service->fresh()->status)->toBe(MobileServiceStatus::Closed)->and(LedgerEntry::count())->toBe(1);
 });
+
+it('displays restrained visual identity emojis across role menus without clutter', function (): void {
+    Bot::text('10001', '/menu');
+    expect(Bot::lastText('10001'))->toContain('♻️ Bank Sampah Sindangheula', '👤 Akun:');
+    Bot::button('10001', '💰 Saldo');
+    Bot::button('10001', '📜 Riwayat');
+    Bot::button('10001', '🚛 Jemput sampah');
+    Bot::button('10001', '💵 Cairkan saldo');
+    Bot::button('10001', '🛒 Tukar sembako');
+    Bot::button('10001', '🪪 Kartu nasabah');
+
+    Bot::text('10002', '/menu');
+    Bot::button('10002', '⚖️ Catat setoran');
+    Bot::button('10002', '📝 Draf setoran');
+    Bot::button('10002', '🚛 Penjemputan');
+    Bot::button('10002', '🛒 Sembako');
+    Bot::button('10002', '🚐 Layanan keliling');
+
+    Bot::text('10003', '/menu');
+    Bot::button('10003', '💵 Antrean pembayaran');
+    Bot::button('10003', '📌 Tugas saya');
+    Bot::button('10003', '📊 Laporan pembayaran');
+});

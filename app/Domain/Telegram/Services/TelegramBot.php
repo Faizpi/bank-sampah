@@ -22,11 +22,11 @@ final class TelegramBot
         if (in_array($command, ['menu', 'cancel-input', 'help', 'logout'], true)) {
             $ctx->state('menu');
             if ($command === 'cancel-input') {
-                $ctx->say('Pengisian dihentikan. Pengajuan yang sudah dikirim dan draf setoran tersimpan tidak dibatalkan.', [BotContext::button('Menu', 'menu')]);
+                $ctx->say('ℹ️ Pengisian dihentikan. Pengajuan yang sudah dikirim dan draf setoran tersimpan tidak dibatalkan.', [BotContext::button('🏠 Menu', 'menu')]);
             } elseif ($command === 'help') {
-                $ctx->say('Gunakan tombol menu. /menu membuka menu; /batal menghentikan pengisian, bukan membatalkan transaksi. Akun dapat dipakai selama Telegram tetap tertaut dan hak aksesnya masih sah. /keluar menampilkan cara memutus tautan melalui website. Jangan kirim kata sandi di chat.', [['label' => 'Profil Telegram', 'url' => route('telegram.settings')], BotContext::button('Menu', 'menu')]);
+                $ctx->say("❓ Panduan Bot\nGunakan tombol menu. /menu membuka menu; /batal menghentikan pengisian, bukan membatalkan transaksi. Akun dapat dipakai selama Telegram tetap tertaut dan hak aksesnya masih sah. /keluar menampilkan cara memutus tautan melalui website. Jangan kirim kata sandi di chat.", [['label' => '🔗 Profil Telegram', 'url' => route('telegram.settings')], BotContext::button('🏠 Menu', 'menu')]);
             } elseif ($command === 'logout' && $ctx->link !== null) {
-                $ctx->say('Untuk keluar dari akun ini, pilih Putuskan Telegram melalui Profil → Telegram di website. Sampai tautan diputus, akun tetap terhubung dan notifikasi mengikuti pilihan Anda. Pengajuan dan saldo tidak dibatalkan.', [['label' => 'Pengaturan Telegram', 'url' => route('telegram.settings')], BotContext::button('Menu', 'menu')]);
+                $ctx->say("🔗 Putuskan Tautan Telegram\nUntuk keluar dari akun ini, pilih Putuskan Telegram melalui Profil → Telegram di website. Sampai tautan diputus, akun tetap terhubung dan notifikasi mengikuti pilihan Anda. Pengajuan dan saldo tidak dibatalkan.", [['label' => '🔗 Pengaturan Telegram', 'url' => route('telegram.settings')], BotContext::button('🏠 Menu', 'menu')]);
             } else {
                 $this->menu($ctx);
             }
@@ -46,30 +46,49 @@ final class TelegramBot
         } elseif (str_starts_with($command, 'service.') || ($command === '' && str_starts_with($ctx->conversation->state, 'service.'))) {
             app(ServiceTelegramBot::class)->handle($ctx, $command, $parameters, $payload);
         } else {
-            $ctx->say('Pilih tombol menu agar isian masuk ke layanan yang benar.', [BotContext::button('Menu', 'menu')]);
+            $ctx->say('ℹ️ Pilih tombol menu agar isian masuk ke layanan yang benar.', [BotContext::button('🏠 Menu', 'menu')]);
         }
     }
 
     private function menu(BotContext $ctx): void
     {
         $buttons = [];
-        $title = 'Bank Sampah Sindangheula';
+        $title = '♻️ Bank Sampah Sindangheula';
         if ($ctx->link !== null) {
             $actor = $ctx->actor();
-            $title .= "\nAkun: ".$actor->name.' · '.$actor->role->value;
+            $title .= "\n👤 Akun: ".$actor->name.' · '.$actor->role->value;
             $buttons = match ($actor->role->value) {
-                'warga' => [BotContext::button('Saldo', 'citizen.balance'), BotContext::button('Riwayat', 'citizen.history'), BotContext::button('Pengajuan aktif', 'citizen.active'), BotContext::button('Jemput sampah', 'citizen.pickup'), BotContext::button('Cairkan saldo', 'citizen.withdrawal'), BotContext::button('Tukar sembako', 'citizen.grocery'), BotContext::button('Kartu nasabah', 'citizen.card')],
-                'petugas' => [BotContext::button('Catat setoran', 'officer.deposit'), BotContext::button('Draf setoran', 'officer.drafts'), BotContext::button('Penjemputan', 'officer.pickups'), BotContext::button('Sembako', 'service.queue', ['kind' => 'grocery']), BotContext::button('Layanan keliling', 'officer.mobile'), BotContext::button('Riwayat pekerjaan', 'officer.history')],
-                default => [BotContext::button('Antrean pembayaran', 'service.queue', ['kind' => 'cash']), BotContext::button('Tugas saya', 'service.queue', ['kind' => 'cash', 'mine' => true]), BotContext::button('Laporan pembayaran', 'service.report')],
+                'warga' => [
+                    BotContext::button('💰 Saldo', 'citizen.balance'),
+                    BotContext::button('📜 Riwayat', 'citizen.history'),
+                    BotContext::button('⏳ Pengajuan aktif', 'citizen.active'),
+                    BotContext::button('🚛 Jemput sampah', 'citizen.pickup'),
+                    BotContext::button('💵 Cairkan saldo', 'citizen.withdrawal'),
+                    BotContext::button('🛒 Tukar sembako', 'citizen.grocery'),
+                    BotContext::button('🪪 Kartu nasabah', 'citizen.card'),
+                ],
+                'petugas' => [
+                    BotContext::button('⚖️ Catat setoran', 'officer.deposit'),
+                    BotContext::button('📝 Draf setoran', 'officer.drafts'),
+                    BotContext::button('🚛 Penjemputan', 'officer.pickups'),
+                    BotContext::button('🛒 Sembako', 'service.queue', ['kind' => 'grocery']),
+                    BotContext::button('🚐 Layanan keliling', 'officer.mobile'),
+                    BotContext::button('📋 Riwayat pekerjaan', 'officer.history'),
+                ],
+                default => [
+                    BotContext::button('💵 Antrean pembayaran', 'service.queue', ['kind' => 'cash']),
+                    BotContext::button('📌 Tugas saya', 'service.queue', ['kind' => 'cash', 'mine' => true]),
+                    BotContext::button('📊 Laporan pembayaran', 'service.report'),
+                ],
             };
-            $buttons[] = BotContext::button('Notifikasi', 'pref.show');
+            $buttons[] = BotContext::button('🔔 Notifikasi', 'pref.show');
             if (config('payouts.enabled') && $actor->hasRole('bendahara')) {
-                $buttons[] = BotContext::button('Pantau digital (simulasi)', 'payout.monitor');
+                $buttons[] = BotContext::button('💳 Pantau digital (simulasi)', 'payout.monitor');
             }
         } else {
-            $buttons[] = ['label' => 'Hubungkan akun', 'url' => route('telegram.settings')];
+            $buttons[] = ['label' => '🔗 Hubungkan akun', 'url' => route('telegram.settings')];
         }
-        $buttons[] = BotContext::button('Informasi umum', 'public.menu');
+        $buttons[] = BotContext::button('ℹ️ Informasi umum', 'public.menu');
         $ctx->say($title, $buttons);
     }
 
@@ -96,15 +115,16 @@ final class TelegramBot
         }
         $buttons = [];
         foreach (['transaction_notifications' => 'Info transaksi', 'reminders' => 'Pengingat', 'summaries' => 'Ringkasan tabungan', 'announcements' => 'Langganan pengumuman'] as $field => $label) {
-            $buttons[] = BotContext::button(((bool) $link->getAttribute($field) ? 'Matikan ' : 'Aktifkan ').$label, 'pref.toggle', ['field' => $field, 'value' => ! (bool) $link->getAttribute($field)]);
+            $enabled = (bool) $link->getAttribute($field);
+            $buttons[] = BotContext::button(($enabled ? '🔕 Matikan ' : '🔔 Aktifkan ').$label, 'pref.toggle', ['field' => $field, 'value' => ! $enabled]);
         }
         foreach (['daily' => 'Harian', 'weekly' => 'Mingguan', 'monthly' => 'Bulanan'] as $value => $label) {
-            $buttons[] = BotContext::button($label, 'pref.frequency', ['value' => $value]);
+            $buttons[] = BotContext::button('📅 '.$label, 'pref.frequency', ['value' => $value]);
         }
-        $buttons[] = BotContext::button('Menu', 'menu');
+        $buttons[] = BotContext::button('🏠 Menu', 'menu');
         $frequency = match ($link->summary_frequency) {
             'daily' => 'harian', 'monthly' => 'bulanan', default => 'mingguan',
         };
-        $ctx->say('Pilih notifikasi yang ingin diterima. Pengingat maksimal sekali sehari. Ringkasan tabungan: '.$frequency.'.', $buttons);
+        $ctx->say('🔔 Pilih notifikasi yang ingin diterima. Pengingat maksimal sekali sehari. Ringkasan tabungan: '.$frequency.'.', $buttons);
     }
 }
