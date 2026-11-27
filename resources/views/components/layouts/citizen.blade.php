@@ -1,6 +1,7 @@
 @props([
     'title',
     'context' => null,
+    'unreadNotificationsCount' => 0,
 ])
 
 <!DOCTYPE html>
@@ -44,6 +45,14 @@
         $navPath = static fn (string $routeName, ...$params): string =>
             parse_url(route($routeName, ...$params), PHP_URL_PATH)
             . (parse_url(route($routeName, ...$params), PHP_URL_QUERY) ? '?' . parse_url(route($routeName, ...$params), PHP_URL_QUERY) : '');
+
+        $isNotificationsRoute = $citizenRoute === 'notifications.index';
+        $notificationsHref = $navPath('notifications.index');
+        $unreadCount = max(0, (int) $unreadNotificationsCount);
+        $unreadBadgeLabel = $unreadCount > 99 ? '99+' : (string) $unreadCount;
+        $notificationsAriaLabel = $unreadCount > 0
+            ? "Notifikasi, {$unreadCount} belum dibaca"
+            : 'Notifikasi';
     @endphp
 
     {{-- App Header --}}
@@ -55,8 +64,31 @@
                     <p class="truncate text-caption text-text-secondary">{{ $context }}</p>
                 @endif
             </div>
-            <div class="flex min-h-touch shrink-0 items-center gap-1">
+            <div class="flex min-h-touch shrink-0 items-center gap-2">
                 @isset($headerActions){{ $headerActions }}@endisset
+                {{-- Notification center --}}
+                <a href="{{ $notificationsHref }}"
+                    data-citizen-notification-bell
+                    x-data="{ unreadCount: {{ $unreadCount }} }"
+                    x-on:notifications-unread-updated.window="unreadCount = Math.max(0, Number($event.detail.count ?? 0))"
+                    @if ($isNotificationsRoute) aria-current="page" @endif
+                    aria-label="{{ $notificationsAriaLabel }}"
+                    x-bind:aria-label="unreadCount > 0 ? `Notifikasi, ${unreadCount} belum dibaca` : 'Notifikasi'"
+                    @class([
+                        'relative inline-flex min-h-touch min-w-touch items-center justify-center rounded-xl transition duration-180 active:translate-y-px motion-reduce:transform-none',
+                        'bg-success-bg text-forest-700 ring-1 ring-inset ring-forest-600' => $isNotificationsRoute,
+                        'text-text-secondary hover:bg-success-bg hover:text-forest-700' => ! $isNotificationsRoute,
+                    ])>
+                    <svg data-lucide="bell" viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/>
+                    </svg>
+                    <span data-notification-count
+                        x-show="unreadCount > 0"
+                        x-text="unreadCount > 99 ? '99+' : unreadCount"
+                        @if ($unreadCount === 0) x-cloak style="display: none;" @endif
+                        aria-hidden="true"
+                        class="amount-tabular pointer-events-none absolute right-1 top-1 inline-flex min-h-5 min-w-5 items-center justify-center rounded-full bg-forest-600 px-1 text-caption font-bold leading-none text-white ring-2 ring-surface">{{ $unreadCount > 0 ? $unreadBadgeLabel : '' }}</span>
+                </a>
                 {{-- Logout confirmation --}}
                 <form id="citizen-logout-form" method="POST" action="{{ route('logout') }}" x-data>
                     @csrf

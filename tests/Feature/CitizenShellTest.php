@@ -56,6 +56,30 @@ final class CitizenShellTest extends TestCase
         self::assertMatchesRegularExpression('/<button type="submit" form="citizen-logout-form"[^>]*>Keluar<\/button>/', $html);
     }
 
+    public function test_header_renders_notification_bell_beside_logout_with_unread_counter(): void
+    {
+        $zeroHtml = Blade::render('<x-layouts.citizen title="Beranda">Isi</x-layouts.citizen>');
+        $unreadHtml = Blade::render('<x-layouts.citizen title="Beranda" :unread-notifications-count="4">Isi</x-layouts.citizen>');
+        $cappedHtml = Blade::render('<x-layouts.citizen title="Beranda" :unread-notifications-count="125">Isi</x-layouts.citizen>');
+
+        $bellPos = strpos($zeroHtml, 'data-citizen-notification-bell');
+        $logoutPos = strpos($zeroHtml, 'id="citizen-logout-form"');
+        self::assertNotFalse($bellPos);
+        self::assertNotFalse($logoutPos);
+        self::assertLessThan($logoutPos, $bellPos);
+        self::assertStringContainsString('href="/notifikasi"', $zeroHtml);
+        self::assertStringContainsString('aria-label="Notifikasi"', $zeroHtml);
+        self::assertMatchesRegularExpression('/<span data-notification-count[\s\S]*?style="display: none;"[\s\S]*?><\/span>/', $zeroHtml);
+
+        self::assertStringContainsString('aria-label="Notifikasi, 4 belum dibaca"', $unreadHtml);
+        self::assertStringNotContainsString('style="display: none;"', $unreadHtml);
+        self::assertMatchesRegularExpression('/<span data-notification-count[\s\S]*?>4<\/span>/', $unreadHtml);
+
+        self::assertStringContainsString('aria-label="Notifikasi, 125 belum dibaca"', $cappedHtml);
+        self::assertStringNotContainsString('style="display: none;"', $cappedHtml);
+        self::assertMatchesRegularExpression('/<span data-notification-count[\s\S]*?>99\+<\/span>/', $cappedHtml);
+    }
+
     public function test_optional_header_content_is_omitted_when_unsupplied_and_actions_are_supported(): void
     {
         $minimal = Blade::render('<x-layouts.citizen title="Beranda">Isi</x-layouts.citizen>');

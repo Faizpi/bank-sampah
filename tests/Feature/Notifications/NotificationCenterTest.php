@@ -64,10 +64,45 @@ final class NotificationCenterTest extends TestCase
 
         $this->notificationCenterFor($recipient)
             ->call('markAsRead', $own->getKey())
+            ->assertDispatched('notifications-unread-updated', count: 0)
             ->assertHasNoErrors();
 
         self::assertNotNull($own->refresh()->read_at);
         self::assertNull($other->refresh()->read_at);
+    }
+
+    public function test_citizen_header_displays_recipient_unread_notification_count_and_marks_active_route(): void
+    {
+        $citizen = User::factory()->create();
+        $otherCitizen = User::factory()->create();
+        $this->grant($citizen, 'warga', 'profile.view', 'notification.view');
+
+        Notification::factory()->count(2)->create([
+            'recipient_id' => $citizen->getKey(),
+            'read_at' => null,
+        ]);
+        Notification::factory()->create([
+            'recipient_id' => $citizen->getKey(),
+            'read_at' => CarbonImmutable::parse('2026-08-01 09:00:00'),
+        ]);
+        Notification::factory()->count(3)->create([
+            'recipient_id' => $otherCitizen->getKey(),
+            'read_at' => null,
+        ]);
+
+        $this->actingAs($citizen)
+            ->get(route('citizen.dashboard'))
+            ->assertOk()
+            ->assertSee('data-citizen-notification-bell', false)
+            ->assertSee('href="/notifikasi"', false)
+            ->assertSee('aria-label="Notifikasi, 2 belum dibaca"', false)
+            ->assertSee('>2</span>', false);
+
+        $this->actingAs($citizen)
+            ->get(route('notifications.index'))
+            ->assertOk()
+            ->assertSee('aria-current="page"', false)
+            ->assertSee('aria-label="Notifikasi, 2 belum dibaca"', false);
     }
 
     public function test_it_is_idempotent_when_own_notification_was_already_read_or_won_by_a_concurrent_request(): void

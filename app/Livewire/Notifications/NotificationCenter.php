@@ -22,13 +22,20 @@ final class NotificationCenter extends Component
 {
     public function markAsRead(int $notificationId): void
     {
-        $notifications = $this->notificationsFor($this->authenticatedUser())->whereKey($notificationId);
+        $actor = $this->authenticatedUser();
+        $notifications = $this->notificationsFor($actor)->whereKey($notificationId);
 
         $marked = (clone $notifications)
             ->whereNull('read_at')
             ->update(['read_at' => now()]);
 
         abort_unless($marked === 1 || $notifications->exists(), 403);
+
+        $unreadCount = $this->notificationsFor($actor)
+            ->whereNull('read_at')
+            ->count();
+
+        $this->dispatch('notifications-unread-updated', count: $unreadCount);
     }
 
     public function render(): View

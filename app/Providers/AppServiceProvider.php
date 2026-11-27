@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Authorization\PermissionChecker;
 use App\Domain\Communication\Models\Announcement;
 use App\Domain\CustomersRegions\Models\Dusun;
 use App\Domain\CustomersRegions\Models\Rt;
@@ -27,6 +28,7 @@ use App\Domain\Withdrawals\Models\WithdrawalRequest;
 use App\Http\Middleware\EnsureSessionIsFresh;
 use App\Http\Middleware\RequirePermission;
 use App\Http\Middleware\RequireRole;
+use App\Models\Notification;
 use App\Models\User;
 use App\Policies\AnnouncementPolicy;
 use App\Policies\CollectionTargetPolicy;
@@ -53,7 +55,11 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\View\ComponentAttributeBag;
+use Illuminate\View\View as ViewInstance;
 use Livewire\Livewire;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -80,6 +86,34 @@ class AppServiceProvider extends ServiceProvider
             RequirePermission::class,
             EnsureSessionIsFresh::class,
         ]);
+
+        View::composer(['layouts.citizen', 'components.layouts.citizen'], static function (ViewInstance $view): void {
+            $data = $view->getData();
+            $attributes = $data['attributes'] ?? null;
+
+            if (
+                array_key_exists('unreadNotificationsCount', $data)
+                || ($attributes instanceof ComponentAttributeBag && ($attributes->has('unreadNotificationsCount') || $attributes->has('unread-notifications-count')))
+            ) {
+                return;
+            }
+
+            $actor = auth()->user();
+            $unreadCount = 0;
+
+            if (
+                $actor instanceof User
+                && app(PermissionChecker::class)->allows($actor, 'notification.view')
+                && Schema::hasTable('notifications')
+            ) {
+                $unreadCount = Notification::query()
+                    ->where('recipient_id', $actor->getKey())
+                    ->whereNull('read_at')
+                    ->count();
+            }
+
+            $view->with('unreadNotificationsCount', $unreadCount);
+        });
         Gate::policy(Announcement::class, AnnouncementPolicy::class);
         Gate::policy(CollectionTarget::class, CollectionTargetPolicy::class);
         Gate::policy(MobileServiceModel::class, MobileServicePolicy::class);
