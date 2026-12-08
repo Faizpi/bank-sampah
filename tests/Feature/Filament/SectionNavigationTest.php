@@ -27,6 +27,10 @@ it('renders the shared section buttons with their original destinations', functi
     'catalog' => ['/backoffice/waste-catalog', 'Bagian katalog sampah', ['Kategori', 'Jenis', 'Kondisi', 'Harga', 'Satuan']],
     'regions' => ['/backoffice/regions', 'Bagian wilayah', ['Area pelayanan', 'Dusun', 'RW', 'RT']],
     'directory' => ['/backoffice/directory', 'Bagian direktori', ['Nasabah', 'Pengguna & peran', 'Verifikasi warga']],
+    'directory_customers' => ['/backoffice/identity/models/customers', 'Bagian direktori', ['Nasabah', 'Pengguna & peran', 'Verifikasi warga']],
+    'regions_areas' => ['/backoffice/customers-regions/models/service-areas', 'Bagian wilayah', ['Area pelayanan', 'Dusun', 'RW', 'RT']],
+    'catalog_types' => ['/backoffice/waste-master/models/waste-types', 'Bagian katalog sampah', ['Kategori', 'Jenis', 'Kondisi', 'Harga', 'Satuan']],
+    'technical_settings' => ['/backoffice/technical-settings-page', 'Administrasi sistem', ['Kondisi sistem', 'Pengaturan', 'Pemeliharaan', 'Cadangan', 'Retensi audit', 'Retensi foto']],
 ]);
 
 it('keeps active sections semantic and visibly marked without adding fake tabs', function (): void {

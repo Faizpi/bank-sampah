@@ -38,6 +38,34 @@ final class Directory extends Page
                 || app(PermissionChecker::class)->allows($actor, 'user.view'));
     }
 
+    public static function getNavigationUrl(): string
+    {
+        if (CustomerResource::canViewAny()) {
+            return CustomerResource::getUrl('index');
+        }
+
+        if (UserResource::canViewAny()) {
+            return UserResource::getUrl('index');
+        }
+
+        if (CitizenVerificationResource::canViewAny()) {
+            return CitizenVerificationResource::getUrl('index');
+        }
+
+        return self::getUrl();
+    }
+
+    /** @return list<string> */
+    public static function getNavigationItemActiveRoutePattern(): array
+    {
+        return [
+            self::getRouteName(),
+            'filament.backoffice.resources.identity.models.customers.*',
+            'filament.backoffice.resources.identity.models.users.*',
+            'filament.backoffice.resources.identity.models.citizen-verifications.*',
+        ];
+    }
+
     /** @return array<string, bool> */
     protected function getViewData(): array
     {

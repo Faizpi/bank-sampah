@@ -9,10 +9,13 @@ use App\Domain\CustomersRegions\Actions\ManageCustomerIdentity;
 use App\Domain\Identity\Actions\ManageUsers;
 use App\Domain\Identity\Enums\UserStatus;
 use App\Domain\Identity\Queries\VisibleUsers;
+use App\Domain\Ledger\Models\BalanceHold;
+use App\Domain\Ledger\Models\LedgerEntry;
 use App\Filament\Resources\Identity\Models\Customers\Pages\ManageCustomers;
 use App\Models\User;
 use App\Support\Auth\PhoneNumber;
 use App\Support\RegionOptions;
+use App\Support\StatusLabel;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
@@ -24,6 +27,7 @@ use Filament\Resources\Pages\PageRegistration;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
@@ -34,11 +38,11 @@ final class CustomerResource extends Resource
 {
     protected static ?string $model = User::class;
 
+    protected static bool $shouldRegisterNavigation = false;
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedIdentification;
 
     protected static string|UnitEnum|null $navigationGroup = 'Data Master';
-
-    protected static ?string $navigationParentItem = 'Direktori';
 
     protected static ?int $navigationSort = 10;
 
@@ -89,22 +93,68 @@ final class CustomerResource extends Resource
                 TextColumn::make('name')->label('Nama')->searchable()->sortable(),
                 TextColumn::make('customerProfile.customer_number')->label('Nomor nasabah')->placeholder('Belum terbit')->searchable(),
                 TextColumn::make('customerProfile.rt.name')->label('RT')->searchable(),
-                TextColumn::make('status')->label('Status')->badge(),
+                TextColumn::make('available_balance')
+                    ->label('Saldo tersedia')
+                    ->state(fn (User $record): int => self::balanceSummary($record)['available'])
+                    ->money('IDR')
+                    ->alignEnd(),
+                TextColumn::make('held_balance')
+                    ->label('Saldo ditahan')
+                    ->state(fn (User $record): int => self::balanceSummary($record)['held'])
+                    ->money('IDR')
+                    ->alignEnd(),
+                TextColumn::make('total_in_balance')
+                    ->label('Total masuk')
+                    ->state(fn (User $record): int => self::balanceSummary($record)['incoming'])
+                    ->money('IDR')
+                    ->alignEnd()
+                    ->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('total_out_balance')
+                    ->label('Total keluar')
+                    ->state(fn (User $record): int => self::balanceSummary($record)['outgoing'])
+                    ->money('IDR')
+                    ->alignEnd()
+                    ->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('status')->label('Status')->formatStateUsing(fn ($state): string => StatusLabel::for($state))->badge(),
             ])
             ->recordActions([
-                ViewAction::make()->label('Lihat')->authorize('manageView')->schema([
-                    TextInput::make('name')->label('Nama'),
-                    TextInput::make('status')->label('Status'),
-                    TextInput::make('customer_number')->label('Nomor nasabah')->placeholder('Belum terbit'),
-                    TextInput::make('service_region')->label('Wilayah layanan')->placeholder('Belum diatur'),
+                ViewAction::make()->label('Lihat')->modalWidth(Width::FiveExtraLarge)->authorize('manageView')->schema([
+                    Section::make('Ringkasan saldo nasabah')->schema([
+                        TextInput::make('available_balance_label')->label('Saldo tersedia'),
+                        TextInput::make('held_balance_label')->label('Saldo ditahan (pengajuan aktif)'),
+                        TextInput::make('incoming_balance_label')->label('Total saldo masuk'),
+                        TextInput::make('outgoing_balance_label')->label('Total saldo keluar'),
+                    ])->columns(['default' => 1, 'sm' => 2, 'lg' => 4]),
+                    Section::make('Identitas dan domisili nasabah')->schema([
+                        TextInput::make('name')->label('Nama'),
+                        TextInput::make('username')->label('Username'),
+                        TextInput::make('customer_number')->label('Nomor nasabah')->placeholder('Belum terbit'),
+                        TextInput::make('status')->label('Status akun'),
+                        TextInput::make('phone')->label('Nomor telepon')->placeholder('Tidak tersedia'),
+                        TextInput::make('email')->label('Email')->placeholder('Tidak tersedia'),
+                        TextInput::make('service_region')->label('Wilayah layanan')->placeholder('Belum diatur'),
+                        TextInput::make('joined_at')->label('Terdaftar sejak')->placeholder('Belum tercatat'),
+                        Textarea::make('address')->label('Alamat domisili')->placeholder('Belum diatur')->rows(2)->columnSpanFull(),
+                    ])->columns(['default' => 1, 'sm' => 2]),
                 ])->fillForm(function (User $record): array {
-                    $record->loadMissing('customerProfile.rt.rw.dusun');
+                    $record->loadMissing(['customerProfile.rt.rw.dusun', 'ledgerAccount']);
+                    $balances = self::balanceSummary($record);
+                    $rupiah = static fn (int $value): string => 'Rp '.number_format($value, 0, ',', '.');
 
                     return [
+                        'available_balance_label' => $rupiah($balances['available']),
+                        'held_balance_label' => $rupiah($balances['held']),
+                        'incoming_balance_label' => $rupiah($balances['incoming']),
+                        'outgoing_balance_label' => $rupiah($balances['outgoing']),
                         'name' => $record->name,
-                        'status' => $record->status->value,
+                        'username' => $record->username,
+                        'status' => StatusLabel::for($record->status),
+                        'phone' => $record->phone,
+                        'email' => $record->email,
                         'customer_number' => $record->customerProfile?->customer_number,
                         'service_region' => $record->customerProfile?->serviceRegion(),
+                        'joined_at' => $record->customerProfile?->joined_at?->translatedFormat('d F Y'),
+                        'address' => $record->customerProfile?->address,
                     ];
                 }),
                 EditAction::make()->label('Ubah')->authorize('updateCustomer')
@@ -142,7 +192,69 @@ final class CustomerResource extends Resource
             return User::query()->whereKey([]);
         }
 
-        return app(VisibleUsers::class)->queryFor($actor, ...UserStatus::cases())->whereHas('customerProfile')->with(['customerProfile.rt.rw.dusun']);
+        $incomingSubquery = LedgerEntry::query()
+            ->selectRaw('COALESCE(SUM(ledger_entries.amount), 0)')
+            ->join('ledger_accounts', 'ledger_accounts.id', '=', 'ledger_entries.ledger_account_id')
+            ->whereColumn('ledger_accounts.user_id', 'users.id')
+            ->where('ledger_entries.direction', LedgerEntry::DIRECTION_IN);
+
+        $outgoingSubquery = LedgerEntry::query()
+            ->selectRaw('COALESCE(SUM(ledger_entries.amount), 0)')
+            ->join('ledger_accounts', 'ledger_accounts.id', '=', 'ledger_entries.ledger_account_id')
+            ->whereColumn('ledger_accounts.user_id', 'users.id')
+            ->where('ledger_entries.direction', LedgerEntry::DIRECTION_OUT);
+
+        $heldSubquery = BalanceHold::query()
+            ->selectRaw('COALESCE(SUM(balance_holds.amount), 0)')
+            ->join('ledger_accounts', 'ledger_accounts.id', '=', 'balance_holds.ledger_account_id')
+            ->whereColumn('ledger_accounts.user_id', 'users.id')
+            ->where('balance_holds.status', BalanceHold::STATUS_ACTIVE);
+
+        return app(VisibleUsers::class)
+            ->queryFor($actor, ...UserStatus::cases())
+            ->whereHas('customerProfile')
+            ->select('users.*')
+            ->selectSub($incomingSubquery, 'ledger_in_total')
+            ->selectSub($outgoingSubquery, 'ledger_out_total')
+            ->selectSub($heldSubquery, 'ledger_held_total')
+            ->with(['customerProfile.rt.rw.dusun']);
+    }
+
+    /** @return array{available: int, held: int, incoming: int, outgoing: int} */
+    private static function balanceSummary(User $record): array
+    {
+        $attributes = $record->getAttributes();
+
+        if (array_key_exists('ledger_in_total', $attributes)
+            && array_key_exists('ledger_out_total', $attributes)
+            && array_key_exists('ledger_held_total', $attributes)) {
+            $incoming = (int) ($attributes['ledger_in_total'] ?? 0);
+            $outgoing = (int) ($attributes['ledger_out_total'] ?? 0);
+            $held = (int) ($attributes['ledger_held_total'] ?? 0);
+
+            return [
+                'available' => $incoming - $outgoing - $held,
+                'held' => $held,
+                'incoming' => $incoming,
+                'outgoing' => $outgoing,
+            ];
+        }
+
+        $account = $record->ledgerAccount;
+        if ($account === null) {
+            return ['available' => 0, 'held' => 0, 'incoming' => 0, 'outgoing' => 0];
+        }
+
+        $incoming = (int) $account->entries()->where('direction', LedgerEntry::DIRECTION_IN)->sum('amount');
+        $outgoing = (int) $account->entries()->where('direction', LedgerEntry::DIRECTION_OUT)->sum('amount');
+        $held = (int) $account->holds()->where('status', BalanceHold::STATUS_ACTIVE)->sum('amount');
+
+        return [
+            'available' => $incoming - $outgoing - $held,
+            'held' => $held,
+            'incoming' => $incoming,
+            'outgoing' => $outgoing,
+        ];
     }
 
     private static function actor(): User

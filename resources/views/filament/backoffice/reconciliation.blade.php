@@ -1,4 +1,5 @@
 <x-filament-panels::page>
+    <div class="space-y-6">
     <section class="backoffice-page-intro" aria-labelledby="reconciliation-title">
         <h2 id="reconciliation-title" class="text-2xl font-bold text-deep-green">Pemeriksaan saldo harian</h2>
         <p class="mt-2 text-body">Cocokkan transaksi dan saldo dengan uang tunai yang dibayarkan.</p>
@@ -23,29 +24,29 @@
             <article class="rounded-xl border border-border bg-surface p-5" wire:key="reconciliation-{{ $reconciliation->id }}">
                 <div class="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                        <h3 class="font-bold">{{ $reconciliation->business_date->translatedFormat('d M Y') }} · Versi {{ $reconciliation->version }}</h3>
-                        <p class="mt-1 text-body-sm">Dibuat oleh {{ $reconciliation->creator?->name ?? 'Admin' }}</p>
-                        @if ($reconciliation->approved_at)<p class="text-body-sm">Dicatat oleh {{ $reconciliation->approver?->name ?? 'Admin' }} · {{ $reconciliation->approved_at->translatedFormat('d M Y H:i') }}</p>@endif
+                        <h3 class="text-base font-bold text-deep-green">{{ $reconciliation->business_date->translatedFormat('d M Y') }} · Versi {{ $reconciliation->version }}</h3>
+                        <p class="mt-1.5 text-body-sm text-text-secondary">Dibuat oleh {{ $reconciliation->creator?->name ?? 'Admin' }}</p>
+                        @if ($reconciliation->approved_at)<p class="mt-1 text-body-sm text-text-secondary">Dicatat oleh {{ $reconciliation->approver?->name ?? 'Admin' }} · {{ $reconciliation->approved_at->translatedFormat('d M Y H:i') }}</p>@endif
                     </div>
                     <span class="rounded-md bg-warm-canvas px-3 py-2 font-semibold">{{ \App\Support\StatusLabel::for($reconciliation->status) }}</span>
                 </div>
-                <p class="mt-3">Saldo tersedia: Rp {{ number_format($reconciliation->opening_total, 0, ',', '.') }} → Rp {{ number_format($reconciliation->closing_total, 0, ',', '.') }}</p>
+                <p class="mt-3 font-medium">Saldo tersedia: Rp {{ number_format($reconciliation->opening_total, 0, ',', '.') }} → Rp {{ number_format($reconciliation->closing_total, 0, ',', '.') }}</p>
                 <details class="mt-4 border-t border-border pt-3">
-                    <summary class="min-h-11 cursor-pointer font-semibold">Lihat pembanding dan selisih</summary>
-                    <div class="divide-y divide-border">
+                    <summary class="flex min-h-11 cursor-pointer items-center font-semibold text-deep-green">Lihat pembanding dan selisih</summary>
+                    <div class="mt-3 divide-y divide-border border-t border-border">
                         @foreach ($reconciliation->items as $item)
-                            <div class="py-3">
-                                <h4 class="font-semibold">{{ match ($item->item_type) { 'deposit_ledger' => 'Setoran', 'withdrawal_ledger' => 'Pencairan tunai', 'grocery_ledger' => 'Sembako', 'cash_disbursement' => 'Uang tunai dibayarkan', 'available_balance' => 'Saldo tersedia', default => $item->item_type } }}</h4>
+                            <div class="py-3.5">
+                                <h4 class="font-semibold text-deep-green">{{ match ($item->item_type) { 'deposit_ledger' => 'Setoran', 'withdrawal_ledger' => 'Pencairan tunai', 'grocery_ledger' => 'Sembako', 'cash_disbursement' => 'Uang tunai dibayarkan', 'available_balance' => 'Saldo tersedia', default => $item->item_type } }}</h4>
                                 <dl class="mt-2 grid gap-2 sm:grid-cols-3">
-                                    <div><dt>Seharusnya</dt><dd class="amount-tabular">Rp {{ number_format($item->expected_total, 0, ',', '.') }}</dd></div>
-                                    <div><dt>Tercatat / dihitung</dt><dd class="amount-tabular">Rp {{ number_format($item->actual_total, 0, ',', '.') }}</dd></div>
-                                    <div><dt>Selisih · {{ ucfirst($item->status) }}</dt><dd class="amount-tabular font-semibold">Rp {{ number_format($item->difference, 0, ',', '.') }}</dd></div>
+                                    <div><dt>Seharusnya</dt><dd class="mt-1 amount-tabular font-medium">Rp {{ number_format($item->expected_total, 0, ',', '.') }}</dd></div>
+                                    <div><dt>Tercatat / dihitung</dt><dd class="mt-1 amount-tabular font-medium">Rp {{ number_format($item->actual_total, 0, ',', '.') }}</dd></div>
+                                    <div><dt>Selisih · {{ ucfirst($item->status) }}</dt><dd class="mt-1 amount-tabular font-semibold">Rp {{ number_format($item->difference, 0, ',', '.') }}</dd></div>
                                 </dl>
                             </div>
                         @endforeach
                     </div>
                 </details>
-                @if ($reconciliation->notes)<p class="mt-3 whitespace-pre-line">{{ $reconciliation->notes }}</p>@endif
+                @if ($reconciliation->notes)<p class="mt-3.5 whitespace-pre-line leading-6">{{ $reconciliation->notes }}</p>@endif
                 @if (in_array($reconciliation->status, ['draf', 'diajukan'], true) && $canComplete)
                     <div class="mt-4 grid gap-3 border-t border-border pt-4">
                         @if ($reconciliation->status === 'draf' && $reconciliation->created_by === auth()->id())
@@ -67,4 +68,5 @@
         @if ($canViewHolds)<a class="min-h-11 rounded-md border border-border px-4 py-3" href="{{ \App\Filament\Resources\Ledger\Models\BalanceHolds\BalanceHoldResource::getUrl('index') }}">Dana disisihkan</a>@endif
         @if ($canViewAudit)<a class="min-h-11 rounded-md border border-border px-4 py-3" href="{{ \App\Filament\Resources\AuditReconciliation\Models\AuditLogs\AuditLogResource::getUrl('index') }}">Riwayat aktivitas</a>@endif
     </nav>
+    </div>
 </x-filament-panels::page>

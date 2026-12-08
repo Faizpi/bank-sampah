@@ -6,6 +6,7 @@ namespace App\Filament\Resources\Identity\Models\SessionInventories;
 
 use App\Actions\Auth\RevokeDatabaseSession;
 use App\Authorization\PermissionChecker;
+use App\Domain\Identity\Enums\UserRole;
 use App\Domain\Identity\Models\DatabaseSession;
 use App\Domain\Identity\Queries\VisibleUsers;
 use App\Filament\Resources\Identity\Models\SessionInventories\Actions\RevokeSessionAction;
@@ -59,6 +60,18 @@ final class SessionInventoryResource extends Resource
         return $table
             ->defaultSort('last_activity', 'desc')
             ->columns([
+                TextColumn::make('user.name')
+                    ->label('Pengguna')
+                    ->searchable()
+                    ->sortable(),
+                TextColumn::make('user.username')
+                    ->label('Username')
+                    ->searchable()
+                    ->toggleable(),
+                TextColumn::make('user.role')
+                    ->label('Peran')
+                    ->formatStateUsing(fn (UserRole|string|null $state): string => ucfirst($state instanceof UserRole ? $state->value : (string) $state))
+                    ->badge(),
                 TextColumn::make('last_activity')
                     ->label('Aktivitas terakhir')
                     ->dateTime('d M Y H:i'),
@@ -116,7 +129,9 @@ final class SessionInventoryResource extends Resource
     /** @return Builder<DatabaseSession> */
     public static function getEloquentQuery(): Builder
     {
-        $query = DatabaseSession::query()->select(['id', 'user_id', 'last_activity', 'expires_at']);
+        $query = DatabaseSession::query()
+            ->select(['id', 'user_id', 'last_activity', 'expires_at'])
+            ->with(['user:id,name,username,role,status']);
         $actor = auth()->user();
 
         if (! $actor instanceof User

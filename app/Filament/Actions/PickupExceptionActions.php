@@ -12,6 +12,8 @@ use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Support\Icons\Heroicon;
+use Illuminate\Contracts\View\View;
 
 final class PickupExceptionActions
 {
@@ -21,6 +23,16 @@ final class PickupExceptionActions
         $fields = fn (): array => [Textarea::make('reason')->label('Alasan dan hasil pemeriksaan')->required()->minLength(10)->maxLength(1000), TextInput::make('password')->label('Kata sandi Admin')->password()->required()];
 
         return [
+            Action::make('inspectPickup')
+                ->label('Lihat rincian')
+                ->icon(Heroicon::OutlinedEye)
+                ->authorize(fn (): bool => app(PermissionChecker::class)->allows(auth()->user(), 'pickup.view'))
+                ->modalHeading('Rincian penjemputan')
+                ->modalSubmitAction(false)
+                ->modalCancelActionLabel('Tutup')
+                ->modalContent(fn (PickupRequest $record): View => view('filament.backoffice.pickup-transaction-details', [
+                    'pickup' => $record->fresh(['customer.customerProfile', 'serviceArea', 'assignedStaff', 'deposit', 'items.wasteType', 'statusHistory.actor']),
+                ])),
             Action::make('freezePickup')->label('Kunci klaim bermasalah')
                 ->authorize(fn (): bool => app(PermissionChecker::class)->allows(auth()->user(), 'transaction.exception'))
                 ->visible(fn (PickupRequest $record): bool => ! $record->isTerminal() && $record->assigned_staff_id !== null && ($record->exception_reported_at === null || $record->exception_resolved_at !== null))

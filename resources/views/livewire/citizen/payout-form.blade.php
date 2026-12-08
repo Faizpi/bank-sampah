@@ -3,7 +3,7 @@
     <x-ui.page-heading id="payout-title" title="Digital (simulasi)" mascot="5" />
     <div><a href="{{ route('citizen.withdrawal.create') }}" class="app-row-action inline-flex min-h-touch items-center gap-2 rounded-md px-5 py-3 font-semibold text-deep-green"><x-public.icon name="arrow-left" size="size-5" />Ganti metode</a></div>
     <p role="note" class="rounded-xl border border-border bg-warning-bg p-4 font-semibold">{{ $previewOnly ? 'Pratinjau lokal. Pengajuan belum aktif dan saldo tidak berubah.' : 'Mode uji coba. Tidak ada uang asli yang dikirim.' }}</p>
-    @if ($errors->any())<div role="alert" class="rounded-lg border border-terracotta bg-danger-bg p-4">@foreach ($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>@endif
+    @if ($errors->any())<div role="alert" class="space-y-1.5 rounded-lg border border-terracotta bg-danger-bg p-4">@foreach ($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>@endif
     @if ($reviewHash === null)
         <x-ui.amount-display label="Saldo tersedia" :amount="'Rp '.number_format($balance, 0, ',', '.')" />
         <fieldset class="grid gap-3">
@@ -27,13 +27,13 @@
         <x-ui.button wire:click="review" wire:loading.attr="disabled" :disabled="$previewOnly">{{ $previewOnly ? 'Pengajuan belum aktif' : 'Periksa pengajuan' }}</x-ui.button>
     @else
         <x-ui.panel title="Periksa tujuan dan nominal">
-            <dl class="grid gap-4">
-                <div><dt>Tujuan</dt><dd class="flex flex-wrap items-center gap-2 font-bold"><img src="{{ asset($channels[$channel]['logo']) }}" alt="" data-channel-logo class="h-7 w-20 object-contain object-left">{{ $channels[$channel]['name'] }} (simulasi)</dd></div>
-                <div><dt>Nama pemilik</dt><dd class="break-words font-semibold">{{ $recipientName }}</dd></div>
-                <div><dt>Nomor tujuan uji</dt><dd class="break-all font-semibold">{{ $accountNumber }}</dd></div>
-                <div><dt>Nominal</dt><dd class="amount-tabular text-h2 font-bold">Rp {{ number_format((int) $amount, 0, ',', '.') }}</dd></div>
+            <dl class="grid gap-4 sm:grid-cols-2">
+                <div class="rounded-lg bg-warm-canvas px-4 py-3.5"><dt class="text-caption font-medium text-text-secondary">Tujuan</dt><dd class="mt-1.5 flex flex-wrap items-center gap-2 font-bold text-deep-green"><img src="{{ asset($channels[$channel]['logo']) }}" alt="" data-channel-logo class="h-7 w-20 object-contain object-left">{{ $channels[$channel]['name'] }} (simulasi)</dd></div>
+                <div class="rounded-lg bg-warm-canvas px-4 py-3.5"><dt class="text-caption font-medium text-text-secondary">Nama pemilik</dt><dd class="mt-1.5 break-words font-semibold text-deep-green">{{ $recipientName }}</dd></div>
+                <div class="rounded-lg bg-warm-canvas px-4 py-3.5"><dt class="text-caption font-medium text-text-secondary">Nomor tujuan uji</dt><dd class="mt-1.5 break-all amount-tabular font-semibold text-deep-green">{{ $accountNumber }}</dd></div>
+                <div class="rounded-lg bg-success-bg px-4 py-3.5"><dt class="text-caption font-medium text-forest-700">Nominal</dt><dd class="mt-1.5 amount-tabular text-h2 font-bold text-forest-700">Rp {{ number_format((int) $amount, 0, ',', '.') }}</dd></div>
             </dl>
-            <p class="mt-4">Nama dan nomor tujuan dikirim ke Xendit untuk simulasi. Saldo disisihkan sampai simulasi selesai.</p>
+            <p class="mt-5 border-t border-border pt-4 leading-relaxed text-text-secondary">Nama dan nomor tujuan dikirim ke Xendit untuk simulasi. Saldo disisihkan sampai simulasi selesai.</p>
         </x-ui.panel>
         <div class="flex flex-wrap gap-3"><x-ui.button variant="secondary" wire:click="edit">Periksa lagi</x-ui.button><x-ui.button wire:click="submit" wire:loading.attr="disabled">Konfirmasi pencairan simulasi</x-ui.button></div>
     @endif

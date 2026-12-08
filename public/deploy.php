@@ -355,6 +355,13 @@ $actions = [
         'confirmation' => 'INSTALL HOSTING DUMMY',
         'commands' => [['app:install-hosting-demo', ['--reset' => true]]],
     ],
+    'field-test-reset' => [
+        'label' => 'Reset & isi data uji lapangan (20 warga)',
+        'description' => 'Satu kali klik: wipe database uji, migrate, isi 20 warga (w01–w20 saldo Rp150.000), faizbintang, petugas, bendahara, admin, wilayah, sampah, sembako, bangun cache, dan buka website.',
+        'group' => 'destructive', 'risk' => 'dangerous',
+        'confirmation' => 'PASANG DATA UJI LAPANGAN',
+        'commands' => [['app:install-field-test', []]],
+    ],
     'migrate' => [
         'label' => 'Jalankan migrasi biasa',
         'description' => 'Menerapkan migration yang tertunda tanpa menghapus tabel atau data yang sudah ada.',
@@ -587,9 +594,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             if ($selectedAction === 'payout-reconcile-existing') {
                 $parameters['provider'] = (string) ($_POST['payout_provider_id'] ?? '');
             }
-            if (in_array($selectedAction, ['hosting-demo-preview', 'hosting-demo-reset'], true)) {
+            if (in_array($selectedAction, ['hosting-demo-preview', 'hosting-demo-reset', 'field-test-reset'], true)) {
                 $parameters['--database'] = (string) ($_POST['target_database'] ?? '');
-                if ($selectedAction === 'hosting-demo-reset') {
+                if (in_array($selectedAction, ['hosting-demo-reset', 'field-test-reset'], true)) {
                     $parameters['--backup-confirmed'] = ($_POST['backup_confirmed'] ?? '') === 'yes';
                     $parameters['--confirm'] = (string) ($_POST['confirm_reset'] ?? '');
                 }
@@ -735,8 +742,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             confirmationInput.required = confirmationPhrase !== '';
             confirmationInput.value = '';
             confirmationLabel.textContent = confirmationPhrase;
-            const isHosting = ['hosting-demo-preview', 'hosting-demo-reset'].includes(selected?.value);
-            const isReset = selected?.value === 'hosting-demo-reset';
+            const isHosting = ['hosting-demo-preview', 'hosting-demo-reset', 'field-test-reset'].includes(selected?.value);
+            const isReset = ['hosting-demo-reset', 'field-test-reset'].includes(selected?.value);
             hostingFields.hidden = !isHosting;
             databaseInput.required = isHosting;
             backupCheck.hidden = !isReset;

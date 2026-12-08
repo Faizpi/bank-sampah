@@ -66,14 +66,14 @@
                         @endif
                     </div>
                     @error('open.'.$service->id)
-                        <p class="mt-2 text-body-sm font-semibold text-danger" role="alert">{{ $message }}</p>
+                        <p class="mt-3 text-body-sm font-semibold text-terracotta" role="alert">{{ $message }}</p>
                     @enderror
                     @if (session('mobile-recap-'.$service->id))
                         @php($recap = session('mobile-recap-'.$service->id))
-                        <dl class="mt-4 grid gap-2 rounded-xl bg-warm-canvas p-4 text-body-sm sm:grid-cols-3">
-                            <div><dt class="text-text-secondary">Transaksi</dt><dd class="font-bold text-deep-green">{{ $recap['transaction_count'] }}</dd></div>
-                            <div><dt class="text-text-secondary">Berat</dt><dd class="font-bold text-deep-green">{{ \App\Support\WeightFormatter::format($recap['total_weight_kg']) }} kg</dd></div>
-                            <div><dt class="text-text-secondary">Nilai</dt><dd class="font-bold text-deep-green">Rp {{ number_format($recap['total_value'], 0, ',', '.') }}</dd></div>
+                        <dl class="mt-4 grid gap-3.5 rounded-xl bg-warm-canvas p-4 text-body-sm sm:grid-cols-3">
+                            <div><dt class="text-caption text-text-secondary">Transaksi</dt><dd class="mt-1 font-bold text-deep-green">{{ $recap['transaction_count'] }}</dd></div>
+                            <div><dt class="text-caption text-text-secondary">Berat</dt><dd class="mt-1 amount-tabular font-bold text-deep-green">{{ \App\Support\WeightFormatter::format($recap['total_weight_kg']) }} kg</dd></div>
+                            <div><dt class="text-caption text-text-secondary">Nilai</dt><dd class="mt-1 amount-tabular font-bold text-deep-green">Rp {{ number_format($recap['total_value'], 0, ',', '.') }}</dd></div>
                         </dl>
                     @endif
                 </article>

@@ -38,6 +38,29 @@ final class Regions extends Page
                 || app(PermissionChecker::class)->allows($actor, 'region.manage'));
     }
 
+    public static function getNavigationUrl(): string
+    {
+        foreach ([ServiceAreaResource::class, DusunResource::class, RwResource::class, RtResource::class] as $resource) {
+            if ($resource::canViewAny()) {
+                return $resource::getUrl('index');
+            }
+        }
+
+        return self::getUrl();
+    }
+
+    /** @return list<string> */
+    public static function getNavigationItemActiveRoutePattern(): array
+    {
+        return [
+            self::getRouteName(),
+            'filament.backoffice.resources.customers-regions.models.service-areas.*',
+            'filament.backoffice.resources.customers-regions.models.dusuns.*',
+            'filament.backoffice.resources.customers-regions.models.rws.*',
+            'filament.backoffice.resources.customers-regions.models.rts.*',
+        ];
+    }
+
     /** @return array<string, bool> */
     protected function getViewData(): array
     {

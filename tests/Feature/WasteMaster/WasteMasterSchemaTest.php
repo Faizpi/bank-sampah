@@ -12,7 +12,6 @@ use App\Domain\WasteMaster\Models\WasteUnit;
 use App\Domain\WasteMaster\Support\WasteMasterMutationGuard;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 use LogicException;
@@ -82,10 +81,10 @@ final class WasteMasterSchemaTest extends TestCase
 
     public function test_waste_type_parent_foreign_keys_restrict_deletion_and_media_is_nulled_on_delete(): void
     {
-        $foreignKeys = collect(DB::select("PRAGMA foreign_key_list('waste_types')"))->keyBy('from');
-        self::assertSame('RESTRICT', $foreignKeys->get('waste_category_id')->on_delete);
-        self::assertSame('RESTRICT', $foreignKeys->get('waste_unit_id')->on_delete);
-        self::assertSame('SET NULL', $foreignKeys->get('media_id')->on_delete);
+        $foreignKeys = collect(Schema::getForeignKeys('waste_types'))->keyBy(fn (array $key): string => $key['columns'][0]);
+        self::assertSame('restrict', strtolower($foreignKeys->get('waste_category_id')['on_delete']));
+        self::assertSame('restrict', strtolower($foreignKeys->get('waste_unit_id')['on_delete']));
+        self::assertSame('set null', strtolower($foreignKeys->get('media_id')['on_delete']));
 
         $category = WasteCategory::factory()->create();
         $unit = WasteUnit::factory()->weight()->create();

@@ -25,6 +25,8 @@ final class CitizenVerificationResource extends Resource
 {
     protected static ?string $model = User::class;
 
+    protected static bool $shouldRegisterNavigation = false;
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedUserGroup;
 
     protected static string|UnitEnum|null $navigationGroup = 'Data Master';
@@ -32,8 +34,6 @@ final class CitizenVerificationResource extends Resource
     protected static ?int $navigationSort = 30;
 
     protected static ?string $navigationLabel = 'Verifikasi Warga';
-
-    protected static ?string $navigationParentItem = 'Direktori';
 
     protected static ?string $modelLabel = 'verifikasi warga';
 

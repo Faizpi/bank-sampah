@@ -6,12 +6,14 @@ namespace App\Domain\Identity\Actions;
 
 use App\Authorization\PermissionChecker;
 use App\Domain\AuditReconciliation\Services\AuditLogger;
+use App\Domain\CustomersRegions\Contracts\QrToken;
 use App\Domain\CustomersRegions\Models\Rt;
 use App\Domain\Identity\Enums\UserRole;
 use App\Domain\Identity\Enums\UserStatus;
 use App\Domain\Identity\Models\CustomerProfile;
 use App\Domain\Identity\Models\DatabaseSession;
 use App\Domain\Identity\Queries\VisibleUsers;
+use App\Domain\Ledger\Services\LedgerService;
 use App\Models\User;
 use App\Support\Auth\PhoneNumber;
 use App\Support\Auth\Username;
@@ -30,34 +32,81 @@ final readonly class ManageUsers
         private AuditLogger $auditLogger,
     ) {}
 
-    /** @param array{name: string, username: string, phone?: string|null, email?: string|null, password: string, password_confirmation: string, role: string} $data */
+    /** @param array{name: string, username: string, phone?: string|null, email?: string|null, password: string, password_confirmation: string, role: string, rt_id?: int|string|null, address?: string|null, service_areas?: array<int, array<string, mixed>>} $data */
     public function create(User $actor, array $data): User
     {
         Gate::forUser($actor)->authorize('create', User::class);
         $attributes = $this->userAttributes($data);
+        if (User::withTrashed()->where('username', $attributes['username'])->exists()) {
+            throw ValidationException::withMessages(['username' => 'Username sudah digunakan oleh pengguna lain.']);
+        }
+        if ($attributes['phone'] !== null && User::withTrashed()->where('phone', $attributes['phone'])->exists()) {
+            throw ValidationException::withMessages(['phone' => 'Nomor telepon sudah digunakan oleh pengguna lain.']);
+        }
         $password = $this->createPassword($data);
         $role = UserRole::tryFrom((string) $data['role']);
-        if ($role === null || $role === UserRole::Citizen) {
-            throw ValidationException::withMessages(['role' => 'Pilih Petugas, Bendahara, atau Admin. Warga mendaftar sendiri.']);
+        if ($role === null) {
+            throw ValidationException::withMessages(['role' => 'Pilih Warga, Petugas, Bendahara, atau Admin.']);
         }
 
-        return app(AdminAvailabilityGuard::class)->run(function () use ($actor, $attributes, $password, $role, $data): User {
+        $citizenProfile = null;
+        if ($role === UserRole::Citizen) {
+            $citizenProfile = $this->customerProfileAttributes($data);
+            $this->ensureActiveRt((int) $citizenProfile['rt_id']);
+            $this->ensureActorCanAccessCustomerRt($actor, (int) $citizenProfile['rt_id']);
+        }
+
+        return app(AdminAvailabilityGuard::class)->run(function () use ($actor, $attributes, $password, $role, $data, $citizenProfile): User {
             $actor = User::query()->lockForUpdate()->findOrFail($actor->id);
             Gate::forUser($actor)->authorize('create', User::class);
             $user = new User;
-            $user->forceFill([
+            $userFill = [
                 ...$attributes,
                 'password' => Hash::make($password),
                 'status' => UserStatus::Active,
                 'role' => $role,
-            ])->save();
+            ];
+            if ($role === UserRole::Citizen) {
+                $userFill['verified_at'] = now();
+                $userFill['verified_by'] = $actor->getKey();
+            }
+            $user->forceFill($userFill)->save();
+
+            $auditNew = ['status' => UserStatus::Active->value, 'role' => $role->value];
+
             if (in_array($role, [UserRole::Officer, UserRole::Treasurer], true)) {
                 app(ManageStaffProfile::class)->save($actor, $user, $data);
+            } elseif ($citizenProfile !== null) {
+                $profile = $this->provisionCustomerProfile($user, $citizenProfile);
+                app(LedgerService::class)->ensureAccount($user);
+                $auditNew['customer_number'] = $profile->customer_number;
             }
-            $this->auditLogger->record($actor, 'identity.user.created', $user, [], ['status' => UserStatus::Active->value, 'role' => $role->value], $this->correlationId());
 
-            return $user->fresh();
+            $this->auditLogger->record($actor, 'identity.user.created', $user, [], $auditNew, $this->correlationId());
+
+            return $user->fresh(['customerProfile', 'staffProfile', 'ledgerAccount']);
         });
+    }
+
+    /** @param array{rt_id?: int|string|null, address?: string|null} $data */
+    public function ensureCustomerProfileForRole(User $actor, User $subject, array $data): CustomerProfile
+    {
+        $profileAttributes = $this->customerProfileAttributes($data);
+        $this->ensureActiveRt((int) $profileAttributes['rt_id']);
+        $this->ensureActorCanAccessCustomerRt($actor, (int) $profileAttributes['rt_id']);
+
+        $existing = $subject->customerProfile;
+        if ($existing instanceof CustomerProfile) {
+            $existing->forceFill($profileAttributes)->save();
+            app(LedgerService::class)->ensureAccount($subject);
+
+            return $existing->fresh();
+        }
+
+        $profile = $this->provisionCustomerProfile($subject, $profileAttributes);
+        app(LedgerService::class)->ensureAccount($subject);
+
+        return $profile;
     }
 
     /** @param array{name: string, username: string, phone?: string|null, email?: string|null, rt_id?: int, address?: string} $data */
@@ -263,6 +312,29 @@ final readonly class ManageUsers
         if (! Rt::query()->whereKey($rtId)->where('is_active', true)->whereHas('rw', static fn (Builder $rw): Builder => $rw->where('is_active', true)->whereHas('dusun', static fn (Builder $dusun): Builder => $dusun->where('is_active', true)))->exists()) {
             throw ValidationException::withMessages(['rt_id' => 'RT harus aktif dan berada dalam hierarki wilayah aktif.']);
         }
+    }
+
+    /**
+     * @param  array{rt_id: int, address: string}  $profileAttributes
+     */
+    private function provisionCustomerProfile(User $user, array $profileAttributes): CustomerProfile
+    {
+        do {
+            $number = 'CST-'.str_pad((string) random_int(1, 99_999_999), 8, '0', STR_PAD_LEFT);
+        } while (CustomerProfile::query()->where('customer_number', $number)->exists());
+
+        $token = QrToken::generate();
+
+        return CustomerProfile::query()->create([
+            'user_id' => $user->id,
+            'customer_number' => $number,
+            'rt_id' => $profileAttributes['rt_id'],
+            'address' => $profileAttributes['address'],
+            'joined_at' => today(),
+            'qr_token_hash' => $token->hash(),
+            'qr_token_encrypted' => $token->value(),
+            'qr_rotated_at' => now(),
+        ]);
     }
 
     private function correlationId(): string

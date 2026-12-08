@@ -11,7 +11,6 @@ use App\Domain\CustomersRegions\Models\ServiceArea;
 use App\Domain\CustomersRegions\Support\RegionMutationGuard;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use LogicException;
 use Tests\TestCase;
@@ -107,18 +106,12 @@ final class RegionSchemaTest extends TestCase
     /** @return list<list<string>> */
     private function indexes(string $table): array
     {
-        return array_values(array_map(
-            fn (object $index): array => array_column(DB::select("PRAGMA index_info('{$index->name}')"), 'name'),
-            DB::select("PRAGMA index_list('{$table}')"),
-        ));
+        return array_column(Schema::getIndexes($table), 'columns');
     }
 
     /** @return list<list<string>> */
     private function uniqueIndexes(string $table): array
     {
-        return array_values(array_map(
-            fn (object $index): array => array_column(DB::select("PRAGMA index_info('{$index->name}')"), 'name'),
-            array_filter(DB::select("PRAGMA index_list('{$table}')"), static fn (object $index): bool => (int) $index->unique === 1),
-        ));
+        return array_column(array_filter(Schema::getIndexes($table), static fn (array $index): bool => $index['unique']), 'columns');
     }
 }

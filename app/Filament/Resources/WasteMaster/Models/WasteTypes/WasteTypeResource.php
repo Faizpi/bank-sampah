@@ -38,11 +38,11 @@ final class WasteTypeResource extends Resource
 {
     protected static ?string $model = WasteType::class;
 
+    protected static bool $shouldRegisterNavigation = false;
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCube;
 
     protected static string|UnitEnum|null $navigationGroup = 'Data Master';
-
-    protected static ?string $navigationParentItem = 'Katalog Sampah';
 
     protected static ?int $navigationSort = 90;
 

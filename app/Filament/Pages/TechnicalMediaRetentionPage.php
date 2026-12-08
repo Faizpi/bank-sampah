@@ -10,11 +10,11 @@ use UnitEnum;
 
 final class TechnicalMediaRetentionPage extends OperationsDashboard
 {
+    protected static bool $shouldRegisterNavigation = false;
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedPhoto;
 
     protected static string|UnitEnum|null $navigationGroup = 'Administrasi sistem';
-
-    protected static ?string $navigationParentItem = 'Kontrol teknis';
 
     protected static ?int $navigationSort = 60;
 

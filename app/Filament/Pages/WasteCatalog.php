@@ -41,6 +41,36 @@ final class WasteCatalog extends Page
                 || app(PermissionChecker::class)->allows($actor, 'price.manage'));
     }
 
+    public static function getNavigationUrl(): string
+    {
+        foreach ([
+            WasteCategoryResource::class,
+            WasteTypeResource::class,
+            WasteConditionResource::class,
+            WastePriceResource::class,
+            WasteUnitResource::class,
+        ] as $resource) {
+            if ($resource::canViewAny()) {
+                return $resource::getUrl('index');
+            }
+        }
+
+        return self::getUrl();
+    }
+
+    /** @return list<string> */
+    public static function getNavigationItemActiveRoutePattern(): array
+    {
+        return [
+            self::getRouteName(),
+            'filament.backoffice.resources.waste-master.models.waste-categories.*',
+            'filament.backoffice.resources.waste-master.models.waste-types.*',
+            'filament.backoffice.resources.waste-master.models.waste-conditions.*',
+            'filament.backoffice.resources.waste-master.models.waste-prices.*',
+            'filament.backoffice.resources.waste-master.models.waste-units.*',
+        ];
+    }
+
     /** @return array<string, bool> */
     protected function getViewData(): array
     {

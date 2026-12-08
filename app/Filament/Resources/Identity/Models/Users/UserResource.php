@@ -15,6 +15,8 @@ use App\Domain\Identity\Queries\VisibleUsers;
 use App\Filament\Resources\Identity\Models\Users\Pages\ManageUsers as ManageUsersPage;
 use App\Models\User;
 use App\Support\Auth\PhoneNumber;
+use App\Support\RegionOptions;
+use App\Support\StatusLabel;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
@@ -42,11 +44,11 @@ final class UserResource extends Resource
 {
     protected static ?string $model = User::class;
 
+    protected static bool $shouldRegisterNavigation = false;
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedUserGroup;
 
     protected static string|UnitEnum|null $navigationGroup = 'Data Master';
-
-    protected static ?string $navigationParentItem = 'Direktori';
 
     protected static ?int $navigationSort = 20;
 
@@ -82,7 +84,11 @@ final class UserResource extends Resource
                 TextInput::make('email')->label('Email')->email()->nullable(),
                 TextInput::make('password')->label('Kata sandi')->visibleOn('create')->password()->revealable()->required(fn (string $operation): bool => $operation === 'create')->minLength(8)->dehydrated(fn (?string $state): bool => filled($state)),
                 TextInput::make('password_confirmation')->label('Konfirmasi kata sandi')->visibleOn('create')->password()->revealable()->required(fn (string $operation): bool => $operation === 'create')->same('password')->dehydrated(fn (string $operation): bool => $operation === 'create'),
-                Select::make('role')->label('Peran')->options(fn (): array => UserRole::options(true))->live()->afterStateUpdated(fn (Set $set): mixed => $set('service_areas', [self::defaultAssignment()]))->required(fn (string $operation): bool => $operation === 'create')->visibleOn('create')->dehydrated(fn (string $operation): bool => $operation === 'create'),
+                Select::make('role')->label('Peran')->options(fn (): array => UserRole::options())->live()->afterStateUpdated(fn (Set $set): mixed => $set('service_areas', [self::defaultAssignment()]))->required(fn (string $operation): bool => $operation === 'create')->visibleOn('create')->dehydrated(fn (string $operation): bool => $operation === 'create'),
+            ])->columns(['default' => 1, 'md' => 2]),
+            Section::make('Domisili warga')->description('Warga yang didaftarkan Admin langsung aktif beserta nomor nasabah, kartu QR, dan rekening saldo.')->visible(fn (Get $get, ?User $record): bool => self::needsCustomerProfile($get, $record))->schema([
+                Select::make('rt_id')->label('RT domisili')->options(fn (): array => RegionOptions::rts())->searchable()->preload()->required(),
+                Textarea::make('address')->label('Alamat lengkap')->placeholder('Contoh: Kp. Sukamaju RT 01/RW 02, dekat masjid')->required()->minLength(5)->maxLength(500)->rows(3)->columnSpanFull(),
             ])->columns(['default' => 1, 'md' => 2]),
             Section::make('Area dan masa tugas')->visible(fn (Get $get, ?User $record): bool => self::needsAssignments($get, $record))->schema([
                 Repeater::make('service_areas')->label('Penugasan')->default([self::defaultAssignment()])->minItems(1)->required()->schema([
@@ -92,7 +98,7 @@ final class UserResource extends Resource
                 ])->columns(['default' => 1, 'md' => 3]),
             ]),
             Section::make('Perubahan peran')->visible(fn (?User $record): bool => $record !== null && app(PermissionChecker::class)->allows(self::actor(), 'role.manage'))->schema([
-                Select::make('new_role')->label('Peran baru (opsional)')->placeholder('Tetap menggunakan peran saat ini')->options(fn (): array => UserRole::options(true))->live()->afterStateUpdated(fn (Set $set): mixed => $set('service_areas', [['service_area_id' => null, 'active_from' => null, 'active_to' => null]]))->helperText('Pilih wilayah tugas untuk peran baru. Penugasan lama tidak ikut dipindahkan.'),
+                Select::make('new_role')->label('Peran baru (opsional)')->placeholder('Tetap menggunakan peran saat ini')->options(fn (): array => UserRole::options())->live()->afterStateUpdated(fn (Set $set): mixed => $set('service_areas', [['service_area_id' => null, 'active_from' => null, 'active_to' => null]]))->helperText('Pilih wilayah tugas atau domisili sesuai peran baru. Penugasan lama tidak ikut dipindahkan.'),
                 Textarea::make('role_reason')->label('Alasan perubahan peran')->minLength(10)->maxLength(1000)->requiredWith('new_role'),
             ]),
         ]);
@@ -121,25 +127,28 @@ final class UserResource extends Resource
             ])
             ->recordActions([
                 ViewAction::make()->label('Lihat')->modalWidth(Width::FiveExtraLarge)->authorize('manageView')->schema([
-                    TextInput::make('name')->label('Nama'),
-                    TextInput::make('username')->label('Username'),
-                    TextInput::make('status')->label('Status'),
-                    TextInput::make('phone')->label('Nomor telepon')->placeholder('Tidak tersedia'),
-                    TextInput::make('email')->label('Email')->placeholder('Tidak tersedia'),
-                    TextInput::make('role_label')->label('Peran')->placeholder('Belum diatur'),
-                    TextInput::make('customer_number')->label('Nomor nasabah')->placeholder('Belum terbit'),
-                    TextInput::make('staff_number')->label('Nomor petugas')->placeholder('Belum dibuat'),
-                    TextInput::make('service_area_names')->label('Area pelayanan')->placeholder('Belum diatur'),
+                    Section::make('Detail pengguna')->schema([
+                        TextInput::make('name')->label('Nama'),
+                        TextInput::make('username')->label('Username'),
+                        TextInput::make('status')->label('Status'),
+                        TextInput::make('role_label')->label('Peran')->placeholder('Belum diatur'),
+                        TextInput::make('phone')->label('Nomor telepon')->placeholder('Tidak tersedia'),
+                        TextInput::make('email')->label('Email')->placeholder('Tidak tersedia'),
+                        TextInput::make('customer_number')->label('Nomor nasabah')->placeholder('Belum terbit'),
+                        TextInput::make('staff_number')->label('Nomor petugas')->placeholder('Belum dibuat'),
+                        TextInput::make('service_area_names')->label('Wilayah / area layanan')->placeholder('Belum diatur'),
+                        Textarea::make('address')->label('Alamat domisili')->placeholder('Tidak tersedia')->rows(2)->columnSpanFull(),
+                    ])->columns(['default' => 1, 'md' => 2]),
                 ])->fillForm(function (User $record): array {
                     $record->loadMissing(['customerProfile.rt.rw.dusun', 'staffProfile.serviceAreas.serviceArea']);
 
                     return [
                         'name' => $record->name,
                         'username' => $record->username,
-                        'status' => $record->status->value,
+                        'status' => StatusLabel::for($record->status),
                         'phone' => $record->phone,
                         'email' => $record->email,
-                        'role_label' => $record->role->value,
+                        'role_label' => ucfirst($record->role->value),
                         'customer_number' => $record->customerProfile?->customer_number,
                         'staff_number' => $record->staffProfile?->staff_number,
                         'service_area_names' => $record->customerProfile?->serviceRegion()
@@ -147,14 +156,20 @@ final class UserResource extends Resource
                                 ->map(fn ($assignment): string => $assignment->serviceArea->name)
                                 ->filter()
                                 ->implode(', ') ?: null,
+                        'address' => $record->customerProfile?->address,
                     ];
                 }),
                 EditAction::make()->label('Kelola akun dan tugas')->modalWidth(Width::SevenExtraLarge)->authorize('manageUpdate')
-                    ->mutateRecordDataUsing(fn (array $data, User $record): array => [...$data, 'name' => $record->name, 'username' => $record->username, 'phone' => $record->phone, 'email' => $record->email, 'service_areas' => $record->staffProfile?->serviceAreas->map(fn ($assignment): array => [
+                    ->mutateRecordDataUsing(fn (array $data, User $record): array => [...$data, 'name' => $record->name, 'username' => $record->username, 'phone' => $record->phone, 'email' => $record->email, 'rt_id' => $record->customerProfile?->rt_id, 'address' => $record->customerProfile?->address, 'service_areas' => $record->staffProfile?->serviceAreas->map(fn ($assignment): array => [
                         'service_area_id' => $assignment->service_area_id, 'active_from' => $assignment->active_from?->toDateString(), 'active_to' => $assignment->active_to?->toDateString(),
                     ])->all() ?? [], 'new_role' => null])
                     ->using(function (User $record, array $data): User {
                         return DB::transaction(function () use ($record, $data): User {
+                            $targetRole = ! empty($data['new_role']) ? (string) $data['new_role'] : $record->role->value;
+                            if ($targetRole === UserRole::Citizen->value && (array_key_exists('rt_id', $data) || array_key_exists('address', $data))) {
+                                app(ManageUsers::class)->ensureCustomerProfileForRole(self::actor(), $record, $data);
+                                $record = $record->fresh('customerProfile');
+                            }
                             $user = app(ManageUsers::class)->update(self::actor(), $record, $data);
                             if (! empty($data['new_role'])) {
                                 $user = app(ChangeUserRole::class)->handle(self::actor(), $user, (string) $data['new_role'], (string) ($data['role_reason'] ?? ''));
@@ -204,6 +219,13 @@ final class UserResource extends Resource
         $role = $record === null ? $get('role') : ($get('new_role') ?: $record->role->value);
 
         return in_array($role, ['petugas', 'bendahara'], true);
+    }
+
+    private static function needsCustomerProfile(Get $get, ?User $record): bool
+    {
+        $role = $record === null ? $get('role') : ($get('new_role') ?: $record->role->value);
+
+        return $role === UserRole::Citizen->value;
     }
 
     /** @return array{service_area_id: int|null, active_from: string|null, active_to: null} */

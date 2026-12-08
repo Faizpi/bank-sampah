@@ -9,6 +9,7 @@ use App\Domain\Ledger\Models\BalanceHold;
 use App\Domain\Ledger\Services\LedgerService;
 use App\Filament\Resources\Ledger\Models\BalanceHolds\Pages\ManageBalanceHolds;
 use App\Models\User;
+use App\Support\StatusLabel;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Textarea;
@@ -69,10 +70,10 @@ final class BalanceHoldResource extends Resource
                 TextColumn::make('hold_number')->label('Nomor')->searchable()->sortable(),
                 TextColumn::make('account.user.name')->label('Nasabah')->searchable(),
                 TextColumn::make('amount')->label('Nominal')->money('IDR')->sortable(),
-                TextColumn::make('status')->label('Status')->badge(),
+                TextColumn::make('status')->label('Status')->formatStateUsing(fn (string $state): string => StatusLabel::for($state))->badge(),
                 TextColumn::make('held_at')->label('Dibuat')->dateTime('d M Y H:i')->sortable(),
-                TextColumn::make('released_at')->label('Dilepas')->dateTime('d M Y H:i')->placeholder('—'),
-                TextColumn::make('converted_at')->label('Dikonversi')->dateTime('d M Y H:i')->placeholder('—'),
+                TextColumn::make('released_at')->label('Dilepas')->dateTime('d M Y H:i')->placeholder('Belum dilepas'),
+                TextColumn::make('converted_at')->label('Dikonversi')->dateTime('d M Y H:i')->placeholder('Belum dikonversi'),
             ])
             ->filters([
                 SelectFilter::make('status')->options([
@@ -93,8 +94,23 @@ final class BalanceHoldResource extends Resource
                         Textarea::make('account')->label('Rekening dan status')->disabled()->rows(3),
                     ])
                     ->fillForm(fn (BalanceHold $record): array => [
-                        'source' => json_encode(['source_type' => $record->source_type, 'source_id' => $record->source_id, 'source_key' => $record->source_key], JSON_PRETTY_PRINT),
-                        'account' => json_encode(['ledger_account_id' => $record->ledger_account_id, 'amount' => $record->amount, 'status' => $record->status], JSON_PRETTY_PRINT),
+                        'source' => sprintf(
+                            "Jenis sumber: %s\nID sumber: %s\nReferensi transaksi: %s",
+                            match (class_basename((string) $record->source_type)) {
+                                'WithdrawalRequest' => 'Pencairan tunai',
+                                'GroceryRedemption' => 'Penukaran sembako',
+                                'SandboxPayout' => 'Pencairan digital (simulasi)',
+                                default => class_basename((string) $record->source_type),
+                            },
+                            $record->source_id ?? 'Tidak tersedia',
+                            $record->source_key,
+                        ),
+                        'account' => sprintf(
+                            "Nasabah: %s\nNominal ditahan: Rp %s\nStatus penahanan: %s",
+                            $record->account->user->name ?? 'Tidak tersedia',
+                            number_format((int) $record->amount, 0, ',', '.'),
+                            StatusLabel::for($record->status),
+                        ),
                     ]),
             ]);
     }

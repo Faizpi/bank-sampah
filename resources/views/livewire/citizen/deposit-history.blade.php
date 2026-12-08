@@ -91,15 +91,15 @@
                             {{ $correction->delta_value < 0 ? '-' : '+' }}Rp {{ number_format(abs($correction->delta_value), 0, ',', '.') }}
                         </p>
                     </div>
-                    <p class="mt-1.5 text-body-sm text-text-secondary">{{ $correction->reason }}</p>
-                    <dl class="mt-3 grid gap-2 text-body-sm sm:grid-cols-2">
-                        <div class="rounded-lg bg-warm-canvas px-3 py-2">
+                    <p class="mt-2 leading-relaxed text-body-sm text-text-secondary">{{ $correction->reason }}</p>
+                    <dl class="mt-3.5 grid gap-3 text-body-sm sm:grid-cols-2">
+                        <div class="rounded-lg bg-warm-canvas px-4 py-3">
                             <dt class="text-caption text-text-secondary">Sebelum</dt>
-                            <dd class="amount-tabular font-semibold text-deep-green">Rp {{ number_format((int) $correction->before_values['total_value'], 0, ',', '.') }}</dd>
+                            <dd class="mt-1 amount-tabular font-semibold text-deep-green">Rp {{ number_format((int) $correction->before_values['total_value'], 0, ',', '.') }}</dd>
                         </div>
-                        <div class="rounded-lg bg-warm-canvas px-3 py-2">
+                        <div class="rounded-lg bg-warm-canvas px-4 py-3">
                             <dt class="text-caption text-text-secondary">Sesudah</dt>
-                            <dd class="amount-tabular font-semibold text-deep-green">Rp {{ number_format((int) $correction->after_values['total_value'], 0, ',', '.') }}</dd>
+                            <dd class="mt-1 amount-tabular font-semibold text-deep-green">Rp {{ number_format((int) $correction->after_values['total_value'], 0, ',', '.') }}</dd>
                         </div>
                     </dl>
                 </article>

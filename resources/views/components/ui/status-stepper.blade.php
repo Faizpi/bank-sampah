@@ -104,13 +104,13 @@
                     </span>
                 </div>
                 @if (!empty($stage['description']))
-                    <p class="mt-1 text-body-sm text-text-secondary">{{ $stage['description'] }}</p>
+                    <p class="mt-1.5 text-body-sm leading-relaxed text-text-secondary">{{ $stage['description'] }}</p>
                 @endif
                 @if ($eventTimeLabel)
-                    <p class="mt-1 text-caption text-text-secondary">{{ $eventTimeLabel }}</p>
+                    <p class="mt-1.5 text-caption text-text-secondary">{{ $eventTimeLabel }}</p>
                 @endif
                 @if ($eventNote)
-                    <p class="mt-1 text-body-sm text-text-primary">{{ $eventNote }}</p>
+                    <p class="mt-1.5 text-body-sm leading-relaxed text-text-primary">{{ $eventNote }}</p>
                 @endif
             </div>
         </li>

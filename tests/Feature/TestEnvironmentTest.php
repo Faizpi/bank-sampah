@@ -12,6 +12,6 @@ final class TestEnvironmentTest extends TestCase
         $this->get('/_test/environment')->assertNotFound();
         $this->withHeader('X-Test-Environment', str_repeat('b', 32))->get('/_test/environment')->assertNotFound();
         $this->withHeader('X-Test-Environment', str_repeat('a', 32))->get('/_test/environment')
-            ->assertOk()->assertJson(['environment' => 'testing', 'database' => ':memory:']);
+            ->assertOk()->assertJson(['environment' => 'testing', 'database' => \DB::connection()->getDatabaseName()]);
     }
 }

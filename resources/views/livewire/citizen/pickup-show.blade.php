@@ -35,22 +35,22 @@
     @endif
 
     <x-ui.panel title="Ringkasan pengajuan" :description="$pickup->address">
-        <dl class="grid gap-3 text-body md:grid-cols-2">
-            <div class="rounded-lg bg-warm-canvas px-3 py-2">
+        <dl class="grid gap-3.5 text-body md:grid-cols-2">
+            <div class="rounded-lg bg-warm-canvas px-4 py-3.5">
                 <dt class="text-caption font-medium text-text-secondary">Status</dt>
-                <dd class="mt-0.5 font-semibold text-deep-green">{{ ucwords(str_replace('_', ' ', $pickup->status->value)) }}</dd>
+                <dd class="mt-1.5 font-semibold text-deep-green">{{ ucwords(str_replace('_', ' ', $pickup->status->value)) }}</dd>
             </div>
-            <div class="rounded-lg bg-warm-canvas px-3 py-2">
+            <div class="rounded-lg bg-warm-canvas px-4 py-3.5">
                 <dt class="text-caption font-medium text-text-secondary">Tanggal pilihan</dt>
-                <dd class="mt-0.5 font-semibold text-deep-green">{{ $pickup->selected_date->translatedFormat('d F Y') }}</dd>
+                <dd class="mt-1.5 font-semibold text-deep-green">{{ $pickup->selected_date->translatedFormat('d F Y') }}</dd>
             </div>
-            <div class="rounded-lg bg-warm-canvas px-3 py-2">
+            <div class="rounded-lg bg-warm-canvas px-4 py-3.5">
                 <dt class="text-caption font-medium text-text-secondary">Tanggal jadwal</dt>
-                <dd class="mt-0.5 font-semibold text-deep-green">{{ $pickup->scheduled_date?->translatedFormat('d F Y') ?? 'Menunggu Petugas' }}</dd>
+                <dd class="mt-1.5 font-semibold text-deep-green">{{ $pickup->scheduled_date?->translatedFormat('d F Y') ?? 'Menunggu Petugas' }}</dd>
             </div>
-            <div class="rounded-lg bg-warm-canvas px-3 py-2">
+            <div class="rounded-lg bg-warm-canvas px-4 py-3.5">
                 <dt class="text-caption font-medium text-text-secondary">Perkiraan berat</dt>
-                <dd class="mt-0.5 font-semibold text-deep-green">
+                <dd class="mt-1.5 font-semibold text-deep-green">
                     {{ \App\Support\WeightFormatter::format($pickup->estimated_weight_kg) }} kg
                 </dd>
             </div>
@@ -58,11 +58,11 @@
     </x-ui.panel>
 
     <x-ui.panel title="Sampah yang diajukan">
-        <div class="grid gap-3 md:grid-cols-2">
+        <div class="grid gap-3.5 md:grid-cols-2">
             @foreach ($pickup->items as $item)
-                <div class="rounded-lg bg-warm-canvas px-3 py-2">
+                <div class="rounded-lg bg-warm-canvas px-4 py-3.5">
                     <p class="font-semibold text-deep-green">{{ $item->wasteType?->name ?? 'Jenis sampah' }}</p>
-                    <p class="mt-0.5 text-caption text-text-secondary">
+                    <p class="mt-1.5 text-body-sm text-text-secondary">
                         @if ($item->estimated_weight_kg !== null)
                             {{ \App\Support\WeightFormatter::format($item->estimated_weight_kg) }} kg
                         @elseif ($item->estimated_quantity > 0)
@@ -75,10 +75,10 @@
             @endforeach
         </div>
         @if ($pickup->notes)
-            <p class="mt-4 text-body text-text-secondary"><span class="font-semibold text-deep-green">Catatan:</span> {{ $pickup->notes }}</p>
+            <p class="mt-5 rounded-lg bg-warm-canvas px-4 py-3 text-body leading-relaxed text-text-secondary"><span class="font-semibold text-deep-green">Catatan:</span> {{ $pickup->notes }}</p>
         @endif
         @if ($pickup->media->isNotEmpty())
-            <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <div class="mt-5 grid grid-cols-2 gap-3.5 sm:grid-cols-3">
                 @foreach ($pickup->media as $media)
                     <a href="{{ route('pickup.media', $media) }}" class="overflow-hidden rounded-lg border border-border focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest-600">
                         <img src="{{ route('pickup.media', $media) }}" alt="Foto pengajuan penjemputan {{ $pickup->request_number }}" class="aspect-square w-full object-cover" />
@@ -88,18 +88,25 @@
         @endif
     </x-ui.panel>
 
-    <details class="rounded-xl border border-border bg-surface p-4">
-        <summary class="cursor-pointer text-label font-semibold text-deep-green">Lihat rincian tahapan</summary>
-    <x-ui.panel title="Tahapan penjemputan" description="Saldo bertambah setelah setoran dicatat.">
-        <x-ui.status-stepper
-            :steps="$pickupStages"
-            :current-status="$pickupStatus"
-            :history="$pickup->statusHistory"
-            :terminal-step="$pickupTerminalStep"
-            :completed-statuses="['selesai']"
-            label="Tahapan penjemputan"
-        />
-    </x-ui.panel>
+    <details class="group rounded-lg border border-border bg-surface p-4 shadow-xs md:p-6">
+        <summary class="flex min-h-touch cursor-pointer list-none items-center justify-between gap-3 text-label font-semibold text-deep-green">
+            <span>Lihat rincian tahapan</span>
+            <x-public.icon name="chevron-down" size="size-5" class="shrink-0 text-text-secondary transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+        </summary>
+        <div class="mt-4 border-t border-border pt-5">
+            <div class="mb-5">
+                <h2 class="text-title text-deep-green">Tahapan penjemputan</h2>
+                <p class="mt-1 text-body-sm text-text-secondary">Saldo bertambah setelah setoran dicatat.</p>
+            </div>
+            <x-ui.status-stepper
+                :steps="$pickupStages"
+                :current-status="$pickupStatus"
+                :history="$pickup->statusHistory"
+                :terminal-step="$pickupTerminalStep"
+                :completed-statuses="['selesai']"
+                label="Tahapan penjemputan"
+            />
+        </div>
     </details>
 
     @if (in_array($pickup->status->value, ['menunggu_petugas'], true))

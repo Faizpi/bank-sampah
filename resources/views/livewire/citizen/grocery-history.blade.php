@@ -47,8 +47,8 @@
                                 <a href="{{ route('citizen.grocery.show', $redemption) }}" class="min-w-0 break-words text-label font-bold text-deep-green hover:text-forest-600">{{ $redemption->request_number }}</a>
                                 <x-ui.status-badge :status="$badgeStatus">{{ \App\Support\StatusLabel::for($redemption->status) }}</x-ui.status-badge>
                             </div>
-                            <p class="mt-1 break-words text-body-sm font-semibold text-deep-green">{{ data_get($redemption->package_snapshot, 'name', 'Paket sembako') }}</p>
-                            <p class="mt-0.5 text-body-sm text-text-secondary">{{ $redemption->created_at?->translatedFormat('d F Y, H:i') ?? 'Waktu belum tercatat' }}</p>
+                            <p class="mt-1.5 break-words text-body-sm font-semibold text-deep-green">{{ data_get($redemption->package_snapshot, 'name', 'Paket sembako') }}</p>
+                            <p class="mt-1 text-body-sm text-text-secondary">{{ $redemption->created_at?->translatedFormat('d F Y, H:i') ?? 'Waktu belum tercatat' }}</p>
                         </div>
                         <div class="flex w-full flex-col gap-2 sm:w-auto sm:items-end">
                             <p class="amount-tabular break-words text-title font-bold text-deep-green">Rp {{ number_format($redemption->value_snapshot, 0, ',', '.') }}</p>

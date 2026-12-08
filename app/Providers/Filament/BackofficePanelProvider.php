@@ -16,6 +16,8 @@ use Filament\Http\Middleware\DispatchServingFilamentEvent;
 use Filament\Navigation\NavigationGroup;
 use Filament\Panel;
 use Filament\PanelProvider;
+use Filament\View\PanelsRenderHook;
+use Illuminate\Contracts\View\View;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -79,6 +81,10 @@ final class BackofficePanelProvider extends PanelProvider
             ->viteTheme('resources/css/filament/backoffice/theme.css')
             ->resources(BackofficeResources::all())
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\\Filament\\Pages')
+            ->renderHook(
+                PanelsRenderHook::PAGE_HEADER_WIDGETS_BEFORE,
+                static fn (): View => view('components.backoffice.hub-switcher'),
+            )
             ->navigationGroups([
                 NavigationGroup::make('Operasional'),
                 NavigationGroup::make('Data Master')->collapsed(),

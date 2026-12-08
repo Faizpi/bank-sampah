@@ -114,6 +114,16 @@ final readonly class PayoutSettlement
     private function failClosed(array $mismatches): never
     {
         // Field identifiers are an allowlisted internal diagnostic, never a raw API body.
-        throw new PayoutApiFailure('payout.response_unconfirmed:'.implode(',', array_slice($mismatches, 0, 6)));
+        $prefix = 'payout.response_unconfirmed';
+        $fields = [];
+        foreach ($mismatches as $field) {
+            $candidate = $prefix.':'.implode(',', [...$fields, $field]);
+            if (strlen($candidate) > 100) {
+                break;
+            }
+            $fields[] = $field;
+        }
+
+        throw new PayoutApiFailure($prefix.($fields === [] ? '' : ':'.implode(',', $fields)));
     }
 }

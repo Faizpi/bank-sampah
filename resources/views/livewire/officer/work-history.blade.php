@@ -22,45 +22,53 @@
                 $isCancelled = in_array($status, ['dibalik', 'dibatalkan', 'ditolak'], true);
                 $time = $isDeposit ? $record->occurred_at : ($isPickup ? ($record->completed_at ?? $record->updated_at) : $record->handed_over_at);
             @endphp
-            <article class="grid gap-3 py-5" wire:key="history-{{ $type }}-{{ $record->id }}">
+            <article class="grid gap-3.5 py-5" wire:key="history-{{ $type }}-{{ $record->id }}">
                 <div class="flex flex-wrap items-start justify-between gap-3">
-                    <div class="min-w-0">
+                    <div class="min-w-0 space-y-1">
                         <h2 class="break-all text-title font-bold text-deep-green">{{ $isDeposit ? $record->deposit_number : $record->request_number }}</h2>
-                        <p class="mt-1 font-semibold">{{ $record->customer?->name ?? 'Warga' }}</p>
+                        <p class="font-semibold text-deep-green">{{ $record->customer?->name ?? 'Warga' }}</p>
                         <p class="text-body-sm text-text-secondary">{{ $time?->translatedFormat('d F Y, H:i') ?? 'Waktu belum tercatat' }}</p>
                     </div>
                     <x-ui.status-badge :status="$isCancelled ? 'cancelled' : 'success'">{{ \App\Support\StatusLabel::for($status) }}</x-ui.status-badge>
                 </div>
                 @if ($isDeposit)
-                    <p class="amount-tabular text-amount font-bold text-forest-700">Rp {{ number_format($record->effectiveTotalValue(), 0, ',', '.') }}</p>
-                    <p class="text-body-sm text-text-secondary">{{ \App\Support\WeightFormatter::format($record->total_weight_kg) }} kg · {{ ['langsung' => 'Setor langsung', 'penjemputan' => 'Penjemputan', 'keliling' => 'Bank Sampah Keliling'][$record->method] ?? 'Setoran' }}</p>
+                    <div class="space-y-1">
+                        <p class="amount-tabular text-amount font-bold text-forest-700">Rp {{ number_format($record->effectiveTotalValue(), 0, ',', '.') }}</p>
+                        <p class="text-body-sm text-text-secondary">{{ \App\Support\WeightFormatter::format($record->total_weight_kg) }} kg · {{ ['langsung' => 'Setor langsung', 'penjemputan' => 'Penjemputan', 'keliling' => 'Bank Sampah Keliling'][$record->method] ?? 'Setoran' }}</p>
+                    </div>
                     @if ($status === 'dibalik')<p class="text-body-sm font-semibold text-terracotta">Setoran sudah dibalik dan tidak lagi menambah saldo warga.</p>@endif
-                    <details @if ($recordId !== null) open @endif>
-                        <summary class="min-h-touch cursor-pointer py-3 font-semibold text-forest-700">Lihat rincian timbang</summary>
-                        <ul class="divide-y divide-border text-body-sm">
+                    <details class="border-t border-border pt-2" @if ($recordId !== null) open @endif>
+                        <summary class="flex min-h-touch cursor-pointer items-center py-2 font-semibold text-forest-700">Lihat rincian timbang</summary>
+                        <ul class="mt-2 divide-y divide-border border-t border-border text-body-sm">
                             @foreach ($record->items as $item)
-                                <li class="flex justify-between gap-3 py-3"><span>{{ $item->waste_type_name }} · {{ $item->condition_name }}<br>{{ \App\Support\WeightFormatter::format($item->weight_kg) }} kg × Rp {{ number_format($item->price_per_unit, 0, ',', '.') }}</span><span class="shrink-0 amount-tabular font-semibold">Rp {{ number_format($item->subtotal, 0, ',', '.') }}</span></li>
+                                <li class="flex justify-between gap-3 py-3"><span class="space-y-1"><span class="block font-semibold text-deep-green">{{ $item->waste_type_name }} · {{ $item->condition_name }}</span><span class="block text-text-secondary">{{ \App\Support\WeightFormatter::format($item->weight_kg) }} kg × Rp {{ number_format($item->price_per_unit, 0, ',', '.') }}</span></span><span class="shrink-0 amount-tabular font-semibold text-deep-green">Rp {{ number_format($item->subtotal, 0, ',', '.') }}</span></li>
                             @endforeach
                         </ul>
-                        @if ($record->correction)<p class="mt-2 text-body-sm text-text-secondary">Rincian di atas adalah setoran asli. Nilai akhir mengikuti koreksi resmi.</p>@endif
+                        @if ($record->correction)<p class="mt-3 text-body-sm leading-relaxed text-text-secondary">Rincian di atas adalah setoran asli. Nilai akhir mengikuti koreksi resmi.</p>@endif
                     </details>
                 @elseif ($isPickup)
                     <p class="text-body-sm text-text-secondary">Jadwal: {{ ($record->scheduled_date ?? $record->selected_date)?->translatedFormat('d F Y') ?? 'Belum dijadwalkan' }}</p>
                     @if ($record->deposit)
-                        <p class="font-semibold">{{ $record->deposit->deposit_number }} · Rp {{ number_format($record->deposit->effectiveTotalValue(), 0, ',', '.') }}</p>
+                        <p class="font-semibold text-deep-green">{{ $record->deposit->deposit_number }} · Rp {{ number_format($record->deposit->effectiveTotalValue(), 0, ',', '.') }}</p>
                     @endif
-                    <details @if ($recordId !== null) open @endif>
-                        <summary class="min-h-touch cursor-pointer py-3 font-semibold text-forest-700">Lihat rincian penjemputan</summary>
-                        <p class="text-body-sm">{{ $record->address }}</p>
-                        @if ($record->notes)<p class="mt-2 text-body-sm text-text-secondary">{{ $record->notes }}</p>@endif
+                    <details class="border-t border-border pt-2" @if ($recordId !== null) open @endif>
+                        <summary class="flex min-h-touch cursor-pointer items-center py-2 font-semibold text-forest-700">Lihat rincian penjemputan</summary>
+                        <div class="mt-2 space-y-2 border-t border-border pt-3">
+                            <p class="text-body-sm leading-relaxed">{{ $record->address }}</p>
+                            @if ($record->notes)<p class="text-body-sm leading-relaxed text-text-secondary">{{ $record->notes }}</p>@endif
+                        </div>
                     </details>
                 @else
-                    <p class="amount-tabular text-amount font-bold text-forest-700">Rp {{ number_format($record->value_snapshot, 0, ',', '.') }}</p>
-                    <p class="font-semibold">{{ data_get($record->package_snapshot, 'name', 'Paket sembako') }}</p>
-                    <details @if ($recordId !== null) open @endif>
-                        <summary class="min-h-touch cursor-pointer py-3 font-semibold text-forest-700">Lihat rincian penyerahan</summary>
-                        <p class="text-body-sm">{{ data_get($record->package_snapshot, 'contents') }}</p>
-                        <p class="mt-2 text-body-sm text-text-secondary">Penyerahan dicatat oleh {{ $record->handoverActor?->name ?? 'Petugas' }}.</p>
+                    <div class="space-y-1">
+                        <p class="amount-tabular text-amount font-bold text-forest-700">Rp {{ number_format($record->value_snapshot, 0, ',', '.') }}</p>
+                        <p class="font-semibold text-deep-green">{{ data_get($record->package_snapshot, 'name', 'Paket sembako') }}</p>
+                    </div>
+                    <details class="border-t border-border pt-2" @if ($recordId !== null) open @endif>
+                        <summary class="flex min-h-touch cursor-pointer items-center py-2 font-semibold text-forest-700">Lihat rincian penyerahan</summary>
+                        <div class="mt-2 space-y-2 border-t border-border pt-3">
+                            <p class="whitespace-pre-line text-body-sm leading-relaxed">{{ data_get($record->package_snapshot, 'contents') }}</p>
+                            <p class="text-body-sm text-text-secondary">Penyerahan dicatat oleh {{ $record->handoverActor?->name ?? 'Petugas' }}.</p>
+                        </div>
                     </details>
                 @endif
             </article>

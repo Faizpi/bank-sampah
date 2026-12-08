@@ -120,6 +120,46 @@ class OperationsDashboard extends Page
         ]);
     }
 
+    public static function getNavigationUrl(): string
+    {
+        if (static::class !== self::class) {
+            return parent::getNavigationUrl();
+        }
+
+        foreach ([
+            TechnicalHealthPage::class,
+            TechnicalSettingsPage::class,
+            TechnicalMaintenancePage::class,
+            TechnicalBackupsPage::class,
+            TechnicalAuditRetentionPage::class,
+            TechnicalMediaRetentionPage::class,
+        ] as $page) {
+            if ($page::canAccess()) {
+                return $page::getUrl();
+            }
+        }
+
+        return static::getUrl();
+    }
+
+    /** @return string|list<string> */
+    public static function getNavigationItemActiveRoutePattern(): string|array
+    {
+        if (static::class !== self::class) {
+            return parent::getNavigationItemActiveRoutePattern();
+        }
+
+        return [
+            static::getRouteName(),
+            'filament.backoffice.pages.technical-health-page',
+            'filament.backoffice.pages.technical-settings-page',
+            'filament.backoffice.pages.technical-maintenance-page',
+            'filament.backoffice.pages.technical-backups-page',
+            'filament.backoffice.pages.technical-audit-retention-page',
+            'filament.backoffice.pages.technical-media-retention-page',
+        ];
+    }
+
     public function mount(): void
     {
         $actor = $this->actor();

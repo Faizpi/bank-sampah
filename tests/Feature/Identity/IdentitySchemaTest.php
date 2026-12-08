@@ -285,16 +285,17 @@ final class IdentitySchemaTest extends TestCase
     /** @return list<list<string>> */
     private function namedIndexes(string $table): array
     {
-        return array_values(array_map(
-            fn (object $index): array => array_column(DB::select("PRAGMA index_info('{$index->name}')"), 'name'),
-            array_filter(DB::select("PRAGMA index_list('{$table}')"), static fn (object $index): bool => $index->origin !== 'pk'),
-        ));
+        // MySQL creates supporting indexes named after foreign keys; SQLite does not.
+        $foreignKeyNames = array_column(Schema::getForeignKeys($table), 'name');
+
+        return array_column(array_filter(Schema::getIndexes($table), static fn (array $index): bool => ! $index['primary']
+            && ($index['unique'] || ! in_array($index['name'], $foreignKeyNames, true))), 'columns');
     }
 
     /** @return list<list<string>> */
     private function uniqueIndexes(string $table): array
     {
-        return array_values(array_map(fn (object $index): array => array_column(DB::select("PRAGMA index_info('{$index->name}')"), 'name'), array_filter(DB::select("PRAGMA index_list('{$table}')"), static fn (object $index): bool => (int) $index->unique === 1)));
+        return array_column(array_filter(Schema::getIndexes($table), static fn (array $index): bool => $index['unique']), 'columns');
     }
 
     private function rollbackIdentityMigration(): void

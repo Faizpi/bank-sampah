@@ -63,48 +63,48 @@
     <div>
         <h2 id="pengajuan-aktif" class="text-label font-bold text-text-secondary mb-3">Pengajuan Aktif</h2>
         @if ($activePickups->isEmpty() && $activeWithdrawals->isEmpty() && $activeGroceries->isEmpty() && $activePayouts->isEmpty())<p>Tidak ada pengajuan aktif.</p>@endif
-        <div class="space-y-2">
+        <div class="space-y-3">
             @foreach ($activePayouts as $payout)
                 @php($payoutChannel = app(\App\Domain\Payouts\Services\PayoutChannels::class)->all()[$payout->channel] ?? null)
-                <a href="{{ route('citizen.payout.show', $payout) }}" class="app-row-action grid gap-2 rounded-xl border border-border bg-surface p-4"><span class="break-all font-bold">{{ $payout->request_number }}</span>@if ($payoutChannel)<span class="flex flex-wrap items-center gap-2"><img src="{{ asset($payoutChannel['logo']) }}" alt="" data-channel-logo class="h-6 w-14 object-contain object-left"><span>{{ $payoutChannel['name'] }} (simulasi)</span></span>@endif<span>{{ $payout->label() }}</span><span class="amount-tabular font-semibold">Rp {{ number_format($payout->amount, 0, ',', '.') }}</span></a>
+                <a href="{{ route('citizen.payout.show', $payout) }}" class="app-row-action grid gap-2 rounded-xl border border-border bg-surface p-4"><span class="break-all font-bold text-deep-green">{{ $payout->request_number }}</span>@if ($payoutChannel)<span class="flex flex-wrap items-center gap-2"><img src="{{ asset($payoutChannel['logo']) }}" alt="" data-channel-logo class="h-6 w-14 object-contain object-left"><span>{{ $payoutChannel['name'] }} (simulasi)</span></span>@endif<span class="text-body-sm text-text-secondary">{{ $payout->label() }}</span><span class="amount-tabular font-semibold text-deep-green">Rp {{ number_format($payout->amount, 0, ',', '.') }}</span></a>
             @endforeach
             @foreach ($activePickups as $pickup)
-                <a href="{{ route('citizen.pickup.show', $pickup) }}" class="flex items-center justify-between rounded-xl border border-border bg-surface p-4 shadow-xs transition hover:border-forest-600 hover:shadow-sm">
+                <a href="{{ route('citizen.pickup.show', $pickup) }}" class="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface p-4 shadow-xs transition hover:border-forest-600 hover:shadow-sm">
                     <div class="flex items-center gap-3">
-                        <div class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-success-bg text-forest-600">
+                        <div class="flex size-10 shrink-0 items-center justify-center rounded-lg bg-success-bg text-forest-600">
                             <x-public.icon name="truck" class="size-4" />
                         </div>
                         <div>
                             <p class="text-label font-semibold text-deep-green">Penjemputan</p>
-                            <p class="text-caption text-text-secondary">{{ $pickup->request_number ?? 'Menunggu konfirmasi' }}</p>
+                            <p class="mt-0.5 text-caption text-text-secondary">{{ $pickup->request_number ?? 'Menunggu konfirmasi' }}</p>
                         </div>
                     </div>
                     <x-ui.status-badge :status="$pickup->status->value === 'menunggu_petugas' ? 'pending' : 'in_progress'">{{ \App\Support\StatusLabel::for($pickup->status) }}</x-ui.status-badge>
                 </a>
             @endforeach
             @foreach ($activeWithdrawals as $withdrawal)
-                <a href="{{ route('citizen.withdrawal.show', $withdrawal) }}" class="flex items-center justify-between rounded-xl border border-border bg-surface p-4 shadow-xs transition hover:border-harvest-gold hover:shadow-sm">
+                <a href="{{ route('citizen.withdrawal.show', $withdrawal) }}" class="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface p-4 shadow-xs transition hover:border-harvest-gold hover:shadow-sm">
                     <div class="flex items-center gap-3">
-                        <div class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-warning-bg text-harvest-gold">
+                        <div class="flex size-10 shrink-0 items-center justify-center rounded-lg bg-warning-bg text-harvest-gold">
                             <x-public.icon name="banknote" class="size-4" />
                         </div>
                         <div>
                             <p class="text-label font-semibold text-deep-green">Pencairan</p>
-                            <p class="text-caption text-text-secondary">Rp{{ number_format($withdrawal->amount ?? 0, 0, ',', '.') }}</p>
+                            <p class="mt-0.5 text-caption text-text-secondary">Rp{{ number_format($withdrawal->amount ?? 0, 0, ',', '.') }}</p>
                         </div>
                     </div>
                     <x-ui.status-badge :status="$withdrawal->payer_id === null ? 'pending' : 'in_progress'">{{ \App\Support\StatusLabel::for($withdrawal->status) }}</x-ui.status-badge>
                 </a>
             @endforeach
             @foreach ($activeGroceries as $redemption)
-                <a href="{{ route('citizen.grocery.show', $redemption) }}" class="flex items-center justify-between rounded-xl border border-border bg-surface p-4 shadow-xs transition hover:border-harvest-gold hover:shadow-sm">
+                <a href="{{ route('citizen.grocery.show', $redemption) }}" class="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface p-4 shadow-xs transition hover:border-harvest-gold hover:shadow-sm">
                     <div class="flex items-center gap-3">
-                        <div class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-warning-bg text-harvest-gold">
+                        <div class="flex size-10 shrink-0 items-center justify-center rounded-lg bg-warning-bg text-harvest-gold">
                             <x-public.icon name="package-open" class="size-4" />
                         </div>
                         <div>
                             <p class="text-label font-semibold text-deep-green">Tukar Sembako</p>
-                            <p class="text-caption text-text-secondary">{{ $redemption->request_number }}</p>
+                            <p class="mt-0.5 text-caption text-text-secondary">{{ $redemption->request_number }}</p>
                         </div>
                     </div>
                     <x-ui.status-badge :status="$redemption->claimed_by_id === null ? 'pending' : 'in_progress'">{{ \App\Support\StatusLabel::for($redemption->status) }}</x-ui.status-badge>
@@ -130,10 +130,10 @@
         @else
             <div class="divide-y divide-border rounded-xl border border-border bg-surface shadow-xs">
                 @foreach ($recentDeposits as $deposit)
-                    <a href="{{ route('citizen.deposit-receipt', $deposit) }}" class="flex items-center justify-between px-4 py-3.5 transition hover:bg-warm-canvas first:rounded-t-xl last:rounded-b-xl">
+                    <a href="{{ route('citizen.deposit-receipt', $deposit) }}" class="flex items-center justify-between px-4 py-4 transition hover:bg-warm-canvas first:rounded-t-xl last:rounded-b-xl">
                         <div>
                             <p class="text-label font-semibold text-deep-green">{{ $deposit->deposit_number }}</p>
-                            <p class="mt-0.5 text-caption text-text-secondary">{{ $deposit->occurred_at?->translatedFormat('d M Y') }}</p>
+                            <p class="mt-1 text-caption text-text-secondary">{{ $deposit->occurred_at?->translatedFormat('d M Y') }}</p>
                         </div>
                         <p class="amount-tabular text-label font-bold text-deep-green">Rp{{ number_format($deposit->effectiveTotalValue(), 0, ',', '.') }}</p>
                     </a>

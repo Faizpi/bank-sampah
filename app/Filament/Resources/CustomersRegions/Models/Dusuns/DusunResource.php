@@ -24,11 +24,11 @@ final class DusunResource extends Resource
 {
     protected static ?string $model = Dusun::class;
 
+    protected static bool $shouldRegisterNavigation = false;
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedMapPin;
 
     protected static string|UnitEnum|null $navigationGroup = 'Data Master';
-
-    protected static ?string $navigationParentItem = 'Wilayah';
 
     protected static ?int $navigationSort = 50;
 

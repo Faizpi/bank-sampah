@@ -72,10 +72,7 @@ final class NotificationPersistenceTest extends TestCase
     /** @return list<list<string>> */
     private function namedIndexes(string $table): array
     {
-        $indexes = array_values(array_map(
-            fn (object $index): array => array_column(\DB::select("PRAGMA index_info('{$index->name}')"), 'name'),
-            array_filter(\DB::select("PRAGMA index_list('{$table}')"), static fn (object $index): bool => $index->origin !== 'pk'),
-        ));
+        $indexes = array_column(array_filter(Schema::getIndexes($table), static fn (array $index): bool => ! $index['primary']), 'columns');
         sort($indexes);
 
         return $indexes;

@@ -26,11 +26,11 @@ final class WasteConditionResource extends Resource
 {
     protected static ?string $model = WasteCondition::class;
 
+    protected static bool $shouldRegisterNavigation = false;
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCheckBadge;
 
     protected static string|UnitEnum|null $navigationGroup = 'Data Master';
-
-    protected static ?string $navigationParentItem = 'Katalog Sampah';
 
     protected static ?int $navigationSort = 110;
 

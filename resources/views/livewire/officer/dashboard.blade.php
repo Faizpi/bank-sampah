@@ -2,16 +2,17 @@
 <x-slot:date>{{ now()->translatedFormat('d F Y') }}</x-slot:date>
 <x-slot:connectivity><x-ui.connectivity-status /></x-slot:connectivity>
 <section class="grid gap-6" aria-labelledby="officer-tasks-title">
-    @if ($errors->any())<div role="alert" class="rounded-xl border border-terracotta bg-danger-bg p-4">@foreach ($errors->all() as $message)<p>{{ $message }}</p>@endforeach</div>@endif
+    @if ($errors->any())<div role="alert" class="space-y-1.5 rounded-xl border border-terracotta bg-danger-bg p-4">@foreach ($errors->all() as $message)<p>{{ $message }}</p>@endforeach</div>@endif
     <x-ui.page-heading id="officer-tasks-title" title="Tugas Petugas" description="Mulai setoran atau lanjutkan tugas Anda." mascot="8" />
     <div class="grid grid-cols-2 gap-3">
         <x-ui.action-card :href="$identificationHref" icon="scale" title="Mulai setoran" compact />
         <x-ui.action-card :href="route('officer.mobile-services')" icon="truck" title="Layanan keliling" compact />
     </div>
     @if ($priorityTask)
-        <div class="rounded-xl border border-border bg-info-bg p-4">
-            <h2 class="font-bold">{{ $priorityTask['label'] }}</h2><p>{{ $priorityTask['description'] }}</p>
-            @if ($priorityTask['href'])<a class="inline-flex min-h-touch items-center font-semibold underline" href="{{ $priorityTask['href'] }}">Buka tugas prioritas</a>@endif
+        <div class="space-y-2 rounded-xl border border-border bg-info-bg p-4 sm:p-5">
+            <h2 class="font-bold text-deep-green">{{ $priorityTask['label'] }}</h2>
+            <p class="leading-relaxed text-text-primary">{{ $priorityTask['description'] }}</p>
+            @if ($priorityTask['href'])<div><a class="inline-flex min-h-touch items-center font-semibold text-deep-green underline underline-offset-4" href="{{ $priorityTask['href'] }}">Buka tugas prioritas</a></div>@endif
         </div>
     @endif
     <div class="grid gap-4 rounded-lg border border-border bg-surface p-4 sm:grid-cols-2 sm:p-5">

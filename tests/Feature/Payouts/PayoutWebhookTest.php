@@ -53,7 +53,9 @@ it('does not settle an unverified webhook payout when the lookup omits the desti
         ->and($this->row->fresh()->business_id)->toBeNull()
         ->and($this->row->fresh()->balanceHold->status)->toBe('aktif')
         ->and($this->row->fresh()->ledger_entry_id)->toBeNull()
-        ->and(LedgerEntry::count())->toBe(1);
+        ->and(LedgerEntry::count())->toBe(1)
+        ->and($this->row->fresh()->failure_code)->toBe('payout.response_unconfirmed:recipient_account_number,recipient_account_country,recipient_currency')
+        ->and(strlen($this->row->fresh()->failure_code))->toBeLessThanOrEqual(100);
 });
 
 it('settles once when an authenticated lookup has no source amount', function (bool $useNull): void {

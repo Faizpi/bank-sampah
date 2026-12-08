@@ -35,11 +35,28 @@ beforeEach(function (): void {
     $this->items = [['waste_type_id' => $type->id, 'condition_id' => $type->conditions()->firstOrFail()->id, 'weight_kg' => '50.000']];
 });
 
-it('creates internal accounts with exactly one role but never a citizen account on behalf of another person', function (): void {
+it('creates internal accounts or direct admin-provisioned citizen accounts only when domicile is complete', function (): void {
     $data = ['name' => 'Pengurus dummy baru', 'username' => 'pengurus.baru', 'password' => 'PasswordOnly#2026', 'password_confirmation' => 'PasswordOnly#2026', 'role' => 'bendahara', 'service_areas' => [['service_area_id' => $this->bendahara->staffProfile->service_area_id, 'active_from' => null, 'active_to' => null]]];
     $user = app(ManageUsers::class)->create($this->admin, $data);
     expect($user->role->value)->toBe('bendahara');
-    expect(fn () => app(ManageUsers::class)->create($this->admin, [...$data, 'username' => 'warga.atasnama', 'role' => 'warga']))->toThrow(ValidationException::class);
+    expect(fn () => app(ManageUsers::class)->create($this->admin, [...$data, 'username' => 'warga.tanpadomisili', 'role' => 'warga']))->toThrow(ValidationException::class);
+
+    $citizen = app(ManageUsers::class)->create($this->admin, [
+        'name' => 'Warga Baru Admin',
+        'username' => 'warga.admin.baru',
+        'phone' => '081299887766',
+        'password' => 'PasswordOnly#2026',
+        'password_confirmation' => 'PasswordOnly#2026',
+        'role' => 'warga',
+        'rt_id' => $this->warga->customerProfile->rt_id,
+        'address' => 'Kp. Sindangheula RT 01/RW 01 No. 12',
+    ]);
+
+    expect($citizen->role->value)->toBe('warga')
+        ->and($citizen->status->value)->toBe('aktif')
+        ->and($citizen->customerProfile?->customer_number)->toStartWith('CST-')
+        ->and($citizen->customerProfile?->qr_token_hash)->not->toBeNull()
+        ->and($citizen->ledgerAccount)->not->toBeNull();
 });
 
 it('does not let a stale citizen role create new service requests', function (string $domain): void {

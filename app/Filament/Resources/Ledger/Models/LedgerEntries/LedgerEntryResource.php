@@ -10,6 +10,7 @@ use App\Domain\Ledger\Services\LedgerService;
 use App\Filament\Resources\Ledger\Models\LedgerEntries\Pages\ManageLedgerEntries;
 use App\Models\User;
 use App\Support\Auth\AdminReauthentication;
+use App\Support\StatusLabel;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
@@ -71,13 +72,14 @@ final class LedgerEntryResource extends Resource
             ->columns([
                 TextColumn::make('entry_number')->label('Nomor')->searchable()->sortable(),
                 TextColumn::make('account.user.name')->label('Nasabah')->searchable(),
-                TextColumn::make('direction')->label('Arah')->badge(),
+                TextColumn::make('direction')->label('Arah')->formatStateUsing(fn (string $state): string => StatusLabel::for($state))->badge(),
                 TextColumn::make('kind')->label('Jenis')->formatStateUsing(fn (string $state): string => match ($state) {
                     LedgerEntry::KIND_DEPOSIT => 'Setoran',
                     LedgerEntry::KIND_CORRECTION => 'Koreksi',
                     LedgerEntry::KIND_REVERSAL => 'Pembalikan',
                     LedgerEntry::KIND_ADJUSTMENT => 'Penyesuaian',
-                    default => $state,
+                    'hold_conversion' => 'Pencairan / Penukaran',
+                    default => StatusLabel::for($state),
                 })->badge(),
                 TextColumn::make('amount')->label('Nominal')->money('IDR')->sortable(),
                 TextColumn::make('balance_after')->label('Saldo setelah')->money('IDR'),
@@ -90,8 +92,10 @@ final class LedgerEntryResource extends Resource
                 ]),
                 SelectFilter::make('kind')->options([
                     LedgerEntry::KIND_DEPOSIT => 'Setoran',
+                    'hold_conversion' => 'Pencairan / Penukaran',
                     LedgerEntry::KIND_CORRECTION => 'Koreksi',
                     LedgerEntry::KIND_REVERSAL => 'Pembalikan',
+                    LedgerEntry::KIND_ADJUSTMENT => 'Penyesuaian',
                 ]),
             ])
             ->headerActions([
@@ -125,14 +129,21 @@ final class LedgerEntryResource extends Resource
                     ])
                     ->fillForm(fn (LedgerEntry $record): array => [
                         'source' => sprintf(
-                            'Jenis sumber: %s\nID sumber: %s\nReferensi transaksi: %s',
-                            class_basename($record->source_type),
+                            "Jenis sumber: %s\nID sumber: %s\nReferensi transaksi: %s",
+                            match (class_basename($record->source_type)) {
+                                'Deposit' => 'Setoran sampah',
+                                'WithdrawalRequest' => 'Pencairan tunai',
+                                'GroceryRedemption' => 'Penukaran sembako',
+                                'SandboxPayout' => 'Pencairan digital (simulasi)',
+                                'IdempotencyKey' => 'Penyesuaian saldo Admin',
+                                default => class_basename($record->source_type),
+                            },
                             $record->source_id ?? 'Tidak tersedia',
                             $record->source_key,
                         ),
                         'relationship' => sprintf(
-                            'Perubahan saldo terkait: %s\nSaldo setelah mutasi: Rp %s',
-                            $record->related_entry_id ?? 'Tidak ada',
+                            "Perubahan saldo terkait: %s\nSaldo setelah mutasi: Rp %s",
+                            $record->relatedEntry->entry_number ?? ($record->related_entry_id ?? 'Tidak ada'),
                             number_format((int) $record->balance_after, 0, ',', '.'),
                         ),
                     ]),

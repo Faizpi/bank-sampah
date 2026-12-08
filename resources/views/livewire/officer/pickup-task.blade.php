@@ -36,16 +36,20 @@
 
 <section aria-labelledby="pickup-task-title" class="grid gap-6">
     @if (! $pickup->isTerminal() && ! ($pickup->exception_reported_at && ! $pickup->exception_resolved_at))
-        <details class="rounded-xl border border-border p-4"><summary>Kendala yang belum dapat dipastikan?</summary>
-            <x-ui.input name="failureReason" label="Alasan pengecualian" placeholder="Jelaskan kejadian yang perlu diperiksa" wire:model="failureReason" />
-            <x-ui.button variant="secondary" wire:click="reportException">Kunci dan laporkan ke Admin</x-ui.button>
+        <details class="rounded-xl border border-border bg-surface p-4"><summary class="flex min-h-touch cursor-pointer items-center font-semibold text-deep-green">Kendala yang belum dapat dipastikan?</summary>
+            <div class="mt-3.5 space-y-3.5 border-t border-border pt-3.5">
+                <x-ui.input name="failureReason" label="Alasan pengecualian" placeholder="Jelaskan kejadian yang perlu diperiksa" wire:model="failureReason" />
+                <x-ui.button variant="secondary" wire:click="reportException">Kunci dan laporkan ke Admin</x-ui.button>
+            </div>
         </details>
     @endif
-    @if ($pickup->exception_reported_at && ! $pickup->exception_resolved_at)<p role="alert">Pickup dikunci untuk pemeriksaan Admin. Jangan ulangi penjemputan.</p>@endif
+    @if ($pickup->exception_reported_at && ! $pickup->exception_resolved_at)<p role="alert" class="rounded-xl border border-border bg-warning-bg p-4 font-semibold text-deep-green">Pickup dikunci untuk pemeriksaan Admin. Jangan ulangi penjemputan.</p>@endif
     @if (in_array($pickup->status->value, ['dijadwalkan', 'menuju_lokasi'], true) && ! ($pickup->exception_reported_at && ! $pickup->exception_resolved_at))
-        <details class="rounded-xl border border-border p-4"><summary class="font-semibold">Tidak dapat melanjutkan tugas?</summary>
-            <x-ui.input name="failureReason" label="Alasan melepas tugas (minimal 10 karakter)" placeholder="Contoh: kendaraan rusak sebelum berangkat" wire:model="failureReason" />
-            <x-ui.button variant="secondary" wire:click="releaseTask">Lepas tugas ke antrean</x-ui.button>
+        <details class="rounded-xl border border-border bg-surface p-4"><summary class="flex min-h-touch cursor-pointer items-center font-semibold text-deep-green">Tidak dapat melanjutkan tugas?</summary>
+            <div class="mt-3.5 space-y-3.5 border-t border-border pt-3.5">
+                <x-ui.input name="failureReason" label="Alasan melepas tugas (minimal 10 karakter)" placeholder="Contoh: kendaraan rusak sebelum berangkat" wire:model="failureReason" />
+                <x-ui.button variant="secondary" wire:click="releaseTask">Lepas tugas ke antrean</x-ui.button>
+            </div>
         </details>
     @endif
     {{-- Page header --}}
@@ -71,15 +75,15 @@
     @endif
 
     <x-ui.panel title="Permintaan warga" description="Nilai setoran mengikuti hasil timbang.">
-        <dl class="grid gap-3 text-body sm:grid-cols-3">
-            <div class="rounded-lg bg-warm-canvas px-3 py-2"><dt class="text-caption text-text-secondary">Warga</dt><dd class="mt-0.5 font-semibold text-deep-green">{{ $pickup->customer?->name ?? 'Warga' }}</dd></div>
-            <div class="rounded-lg bg-warm-canvas px-3 py-2"><dt class="text-caption text-text-secondary">Jadwal</dt><dd class="mt-0.5 font-semibold text-deep-green">{{ $pickup->scheduled_date?->translatedFormat('d F Y') ?? 'Belum dijadwalkan' }}</dd></div>
-            <div class="rounded-lg bg-warm-canvas px-3 py-2"><dt class="text-caption text-text-secondary">Estimasi berat</dt><dd class="mt-0.5 font-semibold text-deep-green">{{ \App\Support\WeightFormatter::format($pickup->estimated_weight_kg) }} kg</dd></div>
+        <dl class="grid gap-3.5 text-body sm:grid-cols-3">
+            <div class="rounded-lg bg-warm-canvas px-4 py-3.5"><dt class="text-caption text-text-secondary">Warga</dt><dd class="mt-1.5 font-semibold text-deep-green">{{ $pickup->customer?->name ?? 'Warga' }}</dd></div>
+            <div class="rounded-lg bg-warm-canvas px-4 py-3.5"><dt class="text-caption text-text-secondary">Jadwal</dt><dd class="mt-1.5 font-semibold text-deep-green">{{ $pickup->scheduled_date?->translatedFormat('d F Y') ?? 'Belum dijadwalkan' }}</dd></div>
+            <div class="rounded-lg bg-warm-canvas px-4 py-3.5"><dt class="text-caption text-text-secondary">Estimasi berat</dt><dd class="mt-1.5 font-semibold text-deep-green">{{ \App\Support\WeightFormatter::format($pickup->estimated_weight_kg) }} kg</dd></div>
         </dl>
         @if ($pickup->items->isNotEmpty())
-            <ul class="mt-4 divide-y divide-border border-y border-border text-body-sm">
+            <ul class="mt-5 divide-y divide-border border-y border-border text-body-sm">
                 @foreach ($pickup->items as $item)
-                    <li class="flex justify-between gap-3 py-2"><span class="font-semibold text-deep-green">{{ $item->wasteType?->name ?? 'Jenis sampah' }}</span><span class="text-text-secondary">{{ \App\Support\WeightFormatter::format($item->estimated_weight_kg) }} kg</span></li>
+                    <li class="flex justify-between gap-3 py-3"><span class="font-semibold text-deep-green">{{ $item->wasteType?->name ?? 'Jenis sampah' }}</span><span class="text-text-secondary">{{ \App\Support\WeightFormatter::format($item->estimated_weight_kg) }} kg</span></li>
                 @endforeach
             </ul>
         @endif
@@ -155,17 +159,19 @@
                 </div>
 
                 <details class="border-t border-border pt-3" @if ($evidence || $errors->has('evidence')) open @endif>
-                <summary class="min-h-touch cursor-pointer font-semibold">Tambahkan foto penjemputan (opsional)</summary>
-                <x-ui.media-picker
-                    id="pickup-evidence"
-                    property="evidence"
-                    label="Foto penjemputan (opsional)"
-                    hint="Ambil satu foto di lokasi atau pilih dari galeri. Foto dikompres menjadi JPEG maksimal 1 MB; foto pengajuan warga tetap dipakai bila bukti baru tidak ditambahkan."
-                    remove-method="clearEvidence"
-                    confirm-method="confirmEvidenceUpload"
-                    initial-status="Belum ada foto baru dipilih."
-                />
-                @error('evidence')<p class="mt-2 text-body-sm font-semibold text-terracotta">{{ $message }}</p>@enderror
+                <summary class="flex min-h-touch cursor-pointer items-center font-semibold text-deep-green">Tambahkan foto penjemputan (opsional)</summary>
+                <div class="mt-3">
+                    <x-ui.media-picker
+                        id="pickup-evidence"
+                        property="evidence"
+                        label="Foto penjemputan (opsional)"
+                        hint="Ambil satu foto di lokasi atau pilih dari galeri. Foto dikompres menjadi JPEG maksimal 1 MB; foto pengajuan warga tetap dipakai bila bukti baru tidak ditambahkan."
+                        remove-method="clearEvidence"
+                        confirm-method="confirmEvidenceUpload"
+                        initial-status="Belum ada foto baru dipilih."
+                    />
+                    @error('evidence')<p class="mt-2 text-body-sm font-semibold text-terracotta">{{ $message }}</p>@enderror
+                </div>
                 </details>
 
                 <div class="rounded-md border border-border bg-surface p-4" aria-live="polite">
@@ -181,10 +187,10 @@
                         @endif
                     </div>
                     @if ($pricePreview['lines'] !== [])
-                        <dl class="mt-3 divide-y divide-border border-t border-border text-body-sm">
+                        <dl class="mt-3.5 divide-y divide-border border-t border-border text-body-sm">
                             @foreach ($pricePreview['lines'] as $line)
-                                <div class="flex items-center justify-between gap-3 py-2">
-                                    <dt class="min-w-0"><span class="block font-semibold text-deep-green">{{ $line['name'] }}</span><span class="text-text-secondary">{{ $line['condition'] }} · {{ \App\Support\WeightFormatter::format($line['weight']) }} kg</span></dt>
+                                <div class="flex items-center justify-between gap-3 py-3">
+                                    <dt class="min-w-0"><span class="block font-semibold text-deep-green">{{ $line['name'] }}</span><span class="mt-0.5 block text-text-secondary">{{ $line['condition'] }} · {{ \App\Support\WeightFormatter::format($line['weight']) }} kg</span></dt>
                                     <dd class="shrink-0 amount-tabular font-semibold text-deep-green">Rp {{ number_format($line['subtotal'], 0, ',', '.') }}</dd>
                                 </div>
                             @endforeach

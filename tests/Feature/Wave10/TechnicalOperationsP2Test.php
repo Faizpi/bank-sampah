@@ -44,7 +44,7 @@ it('updates only allowlisted non-secret settings and audits the sanitized values
     expect(config('operations.health.queue_backlog_threshold'))->toBe(25)
         ->and(config('operations.health.backup_max_age_hours'))->toBe(48)
         ->and(AuditLog::query()->where('action', 'system.settings.updated')->count())->toBe(1)
-        ->and(AuditLog::query()->where('action', 'system.settings.updated')->firstOrFail()->new_values)->toBe([
+        ->and(AuditLog::query()->where('action', 'system.settings.updated')->firstOrFail()->new_values)->toEqual([
             'queue_backlog_threshold' => 25,
             'backup_max_age_hours' => 48,
         ]);

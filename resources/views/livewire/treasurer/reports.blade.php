@@ -33,8 +33,8 @@
 
     {{-- Filter Form --}}
     @if ($errors->any())
-        <div role="alert" class="rounded-xl border border-terracotta bg-danger-bg p-4">
-            <p class="font-bold">Periksa filter laporan</p>
+        <div role="alert" class="space-y-1.5 rounded-xl border border-terracotta bg-danger-bg p-4">
+            <p class="font-bold text-deep-green">Periksa filter laporan</p>
             @foreach ($errors->all() as $message)<p>{{ $message }}</p>@endforeach
         </div>
     @endif
@@ -113,18 +113,18 @@
         <div class="grid gap-3 lg:hidden">
             @forelse ($rows as $row)
                 @php($isWeight = $row['value_format'] === 'weight')
-                <article class="rounded-md border border-border bg-warm-canvas p-4">
+                <article class="rounded-md border border-border bg-warm-canvas p-4 sm:p-5">
                     <h3 class="text-label font-bold text-deep-green">{{ $row['reference'] }}</h3>
-                    <dl class="mt-3 grid gap-2 text-body-sm">
-                        <div><dt class="text-text-secondary">Waktu</dt><dd class="font-semibold text-deep-green">{{ $row['date'] }}</dd></div>
-                        <div><dt class="text-text-secondary">Nasabah</dt><dd class="font-semibold text-deep-green">{{ $row['subject'] }}</dd></div>
-                        <div><dt class="text-text-secondary">Detail</dt><dd class="flex flex-wrap items-center gap-2 text-deep-green">@if (filled($row['channel_logo'] ?? null))<img src="{{ asset($row['channel_logo']) }}" alt="" data-channel-logo class="h-6 w-14 shrink-0 object-contain object-left">@endif<span>{{ $row['detail'] }}</span></dd></div>
-                        <div><dt class="text-text-secondary">Status</dt><dd class="font-semibold text-deep-green">{{ $row['status_label'] ?? \App\Support\StatusLabel::for($row['status']) }}</dd></div>
+                    <dl class="mt-3.5 grid gap-3.5 text-body-sm sm:grid-cols-2">
+                        <div><dt class="text-caption text-text-secondary">Waktu</dt><dd class="mt-1 font-semibold text-deep-green">{{ $row['date'] }}</dd></div>
+                        <div><dt class="text-caption text-text-secondary">Nasabah</dt><dd class="mt-1 font-semibold text-deep-green">{{ $row['subject'] }}</dd></div>
+                        <div class="sm:col-span-2"><dt class="text-caption text-text-secondary">Detail</dt><dd class="mt-1 flex flex-wrap items-center gap-2 text-deep-green">@if (filled($row['channel_logo'] ?? null))<img src="{{ asset($row['channel_logo']) }}" alt="" data-channel-logo class="h-6 w-14 shrink-0 object-contain object-left">@endif<span>{{ $row['detail'] }}</span></dd></div>
+                        <div><dt class="text-caption text-text-secondary">Status</dt><dd class="mt-1 font-semibold text-deep-green">{{ $row['status_label'] ?? \App\Support\StatusLabel::for($row['status']) }}</dd></div>
                         <div>
-                            <dt class="text-text-secondary">{{ $isWeight ? 'Estimasi berat' : 'Nilai' }}</dt>
-                            <dd class="amount-tabular font-semibold text-deep-green">
+                            <dt class="text-caption text-text-secondary">{{ $isWeight ? 'Estimasi berat' : 'Nilai' }}</dt>
+                            <dd class="mt-1 amount-tabular font-semibold text-deep-green">
                                 @if ($row['value'] === '' || $row['value'] === null)
-                                    —
+                                    -
                                 @elseif ($isWeight)
                                     {{ \App\Support\WeightFormatter::format($row['value'], fixedTwoDecimals: true) }} kg
                                 @else
@@ -133,7 +133,7 @@
                             </dd>
                         </div>
                     </dl>
-                    @if (filled($row['diagnostic'] ?? null))<details class="mt-3 border-t border-border pt-2"><summary class="min-h-touch cursor-pointer font-semibold">Informasi pengajuan</summary><p class="break-words py-2 text-body-sm">{{ $row['diagnostic'] }}</p></details>@endif
+                    @if (filled($row['diagnostic'] ?? null))<details class="mt-3.5 border-t border-border pt-2.5"><summary class="flex min-h-touch cursor-pointer items-center font-semibold text-deep-green">Informasi pengajuan</summary><p class="mt-2 break-words text-body-sm leading-relaxed">{{ $row['diagnostic'] }}</p></details>@endif
                 </article>
             @empty
                 <x-ui.empty-state kind="no-results" title="Tidak ada hasil" description="Ubah periode atau hapus filter untuk melihat data lain." />
@@ -143,26 +143,26 @@
             <table class="min-w-full text-left text-sm" aria-label="Hasil laporan">
                 <thead class="border-b border-border text-caption text-text-secondary">
                     <tr>
-                        <th class="px-3 py-2 font-semibold">Referensi</th>
-                        <th class="px-3 py-2 font-semibold">Waktu</th>
-                        <th class="px-3 py-2 font-semibold">Nasabah</th>
-                        <th class="px-3 py-2 font-semibold">Detail</th>
-                        <th class="px-3 py-2 font-semibold">Status</th>
-                        <th class="px-3 py-2 text-right font-semibold">Nilai</th>
+                        <th class="px-3 py-3 font-semibold">Referensi</th>
+                        <th class="px-3 py-3 font-semibold">Waktu</th>
+                        <th class="px-3 py-3 font-semibold">Nasabah</th>
+                        <th class="px-3 py-3 font-semibold">Detail</th>
+                        <th class="px-3 py-3 font-semibold">Status</th>
+                        <th class="px-3 py-3 text-right font-semibold">Nilai</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-border">
                     @forelse ($rows as $row)
                         @php($isWeight = $row['value_format'] === 'weight')
                         <tr>
-                            <td class="whitespace-nowrap px-3 py-2 font-medium text-deep-green">{{ $row['reference'] }}</td>
-                            <td class="whitespace-nowrap px-3 py-2 text-text-secondary">{{ $row['date'] }}</td>
-                            <td class="px-3 py-2 text-deep-green">{{ $row['subject'] }}</td>
-                            <td class="px-3 py-2 text-text-secondary"><div class="flex flex-wrap items-center gap-2">@if (filled($row['channel_logo'] ?? null))<img src="{{ asset($row['channel_logo']) }}" alt="" data-channel-logo class="h-6 w-14 shrink-0 object-contain object-left">@endif<span>{{ $row['detail'] }}</span></div></td>
-                            <td class="px-3 py-2 text-text-secondary">{{ $row['status_label'] ?? \App\Support\StatusLabel::for($row['status']) }}@if (filled($row['diagnostic'] ?? null))<details class="mt-2"><summary class="min-h-touch cursor-pointer font-semibold">Informasi pengajuan</summary><p class="max-w-sm break-words py-2">{{ $row['diagnostic'] }}</p></details>@endif</td>
-                            <td class="px-3 py-2 text-right amount-tabular">
+                            <td class="whitespace-nowrap px-3 py-3.5 font-medium text-deep-green">{{ $row['reference'] }}</td>
+                            <td class="whitespace-nowrap px-3 py-3.5 text-text-secondary">{{ $row['date'] }}</td>
+                            <td class="px-3 py-3.5 text-deep-green">{{ $row['subject'] }}</td>
+                            <td class="px-3 py-3.5 text-text-secondary"><div class="flex flex-wrap items-center gap-2">@if (filled($row['channel_logo'] ?? null))<img src="{{ asset($row['channel_logo']) }}" alt="" data-channel-logo class="h-6 w-14 shrink-0 object-contain object-left">@endif<span>{{ $row['detail'] }}</span></div></td>
+                            <td class="px-3 py-3.5 text-text-secondary">{{ $row['status_label'] ?? \App\Support\StatusLabel::for($row['status']) }}@if (filled($row['diagnostic'] ?? null))<details class="mt-2"><summary class="min-h-touch cursor-pointer font-semibold text-deep-green">Informasi pengajuan</summary><p class="max-w-sm break-words py-2 leading-relaxed">{{ $row['diagnostic'] }}</p></details>@endif</td>
+                            <td class="px-3 py-3.5 text-right amount-tabular font-medium text-deep-green">
                                 @if ($row['value'] === '' || $row['value'] === null)
-                                    —
+                                    -
                                 @elseif ($isWeight)
                                     {{ \App\Support\WeightFormatter::format($row['value'], fixedTwoDecimals: true) }} kg
                                 @else

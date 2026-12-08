@@ -32,11 +32,11 @@ final class WastePriceResource extends Resource
 {
     protected static ?string $model = WastePrice::class;
 
+    protected static bool $shouldRegisterNavigation = false;
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedBanknotes;
 
     protected static string|UnitEnum|null $navigationGroup = 'Data Master';
-
-    protected static ?string $navigationParentItem = 'Katalog Sampah';
 
     protected static ?int $navigationSort = 120;
 

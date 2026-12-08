@@ -341,11 +341,11 @@ final class BackofficePanelTest extends TestCase
             $this->navigationLabelsForGroup($panel, 'Keamanan & Akses'),
         );
         self::assertSame(
-            ['Direktori', 'Nasabah', 'Pengguna', 'Verifikasi Warga', 'Wilayah', 'Area Pelayanan', 'Dusun', 'RW', 'RT', 'Katalog Sampah', 'Jenis Sampah', 'Kategori Sampah', 'Kondisi Sampah', 'Harga Sampah', 'Satuan Sampah', 'Paket Sembako'],
+            ['Direktori', 'Wilayah', 'Katalog Sampah', 'Paket Sembako'],
             $this->navigationLabelsForGroup($panel, 'Data Master', includeChildren: true),
         );
         self::assertSame(
-            ['Kontrol teknis', 'Pengaturan', 'Pemeliharaan', 'Cadangan', 'Retensi audit', 'Retensi foto', 'Kondisi sistem'],
+            ['Kontrol teknis'],
             $this->navigationLabelsForGroup($panel, 'Administrasi sistem', includeChildren: true),
         );
     }

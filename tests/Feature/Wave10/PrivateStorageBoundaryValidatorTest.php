@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Domain\Operations\Services\PrivateStorageBoundaryValidator;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\SkippedWithMessageException;
+use Symfony\Component\Process\Process;
 
 it('accepts a canonical private directory under the canonical storage root', function (): void {
     config()->set('filesystems.disks.media_private.root', storage_path('app/media'));
@@ -71,7 +72,17 @@ it('rejects a symlink or junction that resolves outside the canonical storage ro
     $link = storage_path('app/private-storage-link-'.Str::lower(Str::random(8)));
     mkdir($target);
 
-    if (! @symlink($target, $link)) {
+    $junction = false;
+    $created = @symlink($target, $link);
+    if (! $created && PHP_OS_FAMILY === 'Windows') {
+        // Junctions test the same canonical-path boundary without symlink privileges.
+        $process = new Process(['cmd.exe', '/c', 'mklink', '/J', str_replace('/', '\\', $link), str_replace('/', '\\', $target)]);
+        $process->run();
+        $created = $process->isSuccessful();
+        $junction = $created;
+    }
+
+    if (! $created) {
         rmdir($target);
         throw new SkippedWithMessageException('Symlink or junction creation is not supported by this environment.');
     }
@@ -86,7 +97,7 @@ it('rejects a symlink or junction that resolves outside the canonical storage ro
             ->and($result->reasonCode())->not->toContain($link)
             ->and($result->reasonCode())->not->toContain($target);
     } finally {
-        @unlink($link);
+        $junction ? @rmdir($link) : @unlink($link);
         @rmdir($target);
     }
 });

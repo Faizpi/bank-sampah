@@ -125,9 +125,9 @@
         <x-ui.panel title="Pilih warga yang sesuai" description="Ada beberapa hasil. Periksa nomor nasabah dan domisilinya.">
             <div class="divide-y divide-border">
                 @foreach ($matchingCustomers as $match)
-                    <button type="button" wire:click="chooseCustomer({{ $match->id }})" wire:loading.attr="disabled" class="min-h-touch w-full py-4 text-left" wire:key="customer-match-{{ $match->id }}">
-                        <span class="block font-bold">{{ $match->name }} · {{ $match->customerProfile?->customer_number }}</span>
-                        <span class="text-body-sm text-text-secondary">{{ $match->customerProfile?->serviceRegion() }}</span>
+                    <button type="button" wire:click="chooseCustomer({{ $match->id }})" wire:loading.attr="disabled" class="app-row-action min-h-touch w-full rounded-md px-3 py-4 text-left" wire:key="customer-match-{{ $match->id }}">
+                        <span class="block font-bold text-deep-green">{{ $match->name }} · {{ $match->customerProfile?->customer_number }}</span>
+                        <span class="mt-1 block text-body-sm text-text-secondary">{{ $match->customerProfile?->serviceRegion() }}</span>
                     </button>
                 @endforeach
             </div>
@@ -136,13 +136,19 @@
 
     @if ($candidate)
         <x-ui.panel title="Warga yang dipilih">
-            <p class="text-h2 font-bold">{{ $candidate->name }}</p>
-            <p>{{ $candidate->maskedNumber() }}</p>
-            @if (! $confirmed)
-                <x-ui.button wire:click="startDeposit" wire:loading.attr="disabled">Nama sudah sesuai — catat setoran</x-ui.button>
-            @else
-                <x-ui.button wire:click="startDeposit" wire:loading.attr="disabled">Catat setoran</x-ui.button>
-            @endif
+            <div class="space-y-4">
+                <div class="space-y-1.5">
+                    <p class="text-h2 font-bold text-deep-green">{{ $candidate->name }}</p>
+                    <p class="amount-tabular text-body-sm font-medium text-text-secondary">{{ $candidate->maskedNumber() }}</p>
+                </div>
+                <div class="border-t border-border pt-4">
+                    @if (! $confirmed)
+                        <x-ui.button wire:click="startDeposit" wire:loading.attr="disabled">Nama sudah sesuai, catat setoran</x-ui.button>
+                    @else
+                        <x-ui.button wire:click="startDeposit" wire:loading.attr="disabled">Catat setoran</x-ui.button>
+                    @endif
+                </div>
+            </div>
         </x-ui.panel>
     @endif
 </section>

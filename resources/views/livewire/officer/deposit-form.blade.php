@@ -21,18 +21,18 @@
 
     <x-ui.panel title="Data setoran">
         <dl class="grid gap-4 text-body-sm sm:grid-cols-2">
-            <div>
-                <dt class="text-text-secondary">Warga</dt>
-                <dd class="mt-1 text-title font-bold text-deep-green">{{ $customer->name }}</dd>
-                <dd class="text-text-secondary">{{ $customer->customerProfile?->customer_number ?? 'Nomor nasabah tidak tersedia' }}</dd>
+            <div class="rounded-lg bg-warm-canvas px-4 py-3.5">
+                <dt class="text-caption font-medium text-text-secondary">Warga</dt>
+                <dd class="mt-1.5 text-title font-bold text-deep-green">{{ $customer->name }}</dd>
+                <dd class="mt-1 amount-tabular text-text-secondary">{{ $customer->customerProfile?->customer_number ?? 'Nomor nasabah tidak tersedia' }}</dd>
             </div>
-            <div>
-                <dt class="text-text-secondary">Metode</dt>
-                <dd class="mt-1 font-bold text-deep-green">{{ $mobileService ? 'Layanan keliling' : 'Setoran langsung' }}</dd>
+            <div class="rounded-lg bg-warm-canvas px-4 py-3.5">
+                <dt class="text-caption font-medium text-text-secondary">Metode</dt>
+                <dd class="mt-1.5 text-title font-bold text-deep-green">{{ $mobileService ? 'Layanan keliling' : 'Setoran langsung' }}</dd>
                 @if ($mobileService)
-                    <dd class="text-text-secondary">{{ $mobileService->point }} · {{ $mobileService->starts_at->translatedFormat('d M, H:i') }}–{{ $mobileService->ends_at->format('H:i') }}</dd>
+                    <dd class="mt-1 text-text-secondary">{{ $mobileService->point }} · {{ $mobileService->starts_at->translatedFormat('d M, H:i') }} s.d. {{ $mobileService->ends_at->format('H:i') }}</dd>
                 @else
-                    <dd class="text-text-secondary">Dilayani di area tugas petugas.</dd>
+                    <dd class="mt-1 text-text-secondary">Dilayani di area tugas petugas.</dd>
                 @endif
             </div>
         </dl>
@@ -121,10 +121,10 @@
                     @endif
                 </div>
                 @if ($pricePreview['lines'] !== [])
-                    <dl class="mt-3 divide-y divide-border border-t border-border text-body-sm">
+                    <dl class="mt-3.5 divide-y divide-border border-t border-border text-body-sm">
                         @foreach ($pricePreview['lines'] as $line)
-                            <div class="flex items-center justify-between gap-3 py-2">
-                                <dt class="min-w-0"><span class="block font-semibold text-deep-green">{{ $line['name'] }}</span><span class="text-text-secondary">{{ $line['condition'] }} · {{ \App\Support\WeightFormatter::format($line['weight']) }} kg</span></dt>
+                            <div class="flex items-center justify-between gap-3 py-3">
+                                <dt class="min-w-0"><span class="block font-semibold text-deep-green">{{ $line['name'] }}</span><span class="mt-0.5 block text-text-secondary">{{ $line['condition'] }} · {{ \App\Support\WeightFormatter::format($line['weight']) }} kg</span></dt>
                                 <dd class="shrink-0 amount-tabular font-semibold text-deep-green">Rp {{ number_format($line['subtotal'], 0, ',', '.') }}</dd>
                             </div>
                         @endforeach
@@ -145,8 +145,8 @@
          </div>
      </x-ui.panel>
 
-     <details class="rounded-xl border border-border bg-surface p-4" @if ($evidence || $errors->has('evidence')) open @endif>
-     <summary class="min-h-touch cursor-pointer font-semibold">Tambahkan lampiran setoran (opsional)</summary>
+     <details class="rounded-xl border border-border bg-surface p-4 sm:p-5" @if ($evidence || $errors->has('evidence')) open @endif>
+     <summary class="flex min-h-touch cursor-pointer items-center font-semibold text-deep-green">Tambahkan lampiran setoran (opsional)</summary>
      <div class="mt-3">
          <x-ui.media-picker
              id="deposit-evidence"

@@ -26,11 +26,11 @@ final class WasteUnitResource extends Resource
 {
     protected static ?string $model = WasteUnit::class;
 
+    protected static bool $shouldRegisterNavigation = false;
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedScale;
 
     protected static string|UnitEnum|null $navigationGroup = 'Data Master';
-
-    protected static ?string $navigationParentItem = 'Katalog Sampah';
 
     protected static ?int $navigationSort = 130;
 
