@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Domain\Payouts\Services\PayoutChannels;
 use App\Domain\Payouts\Services\PayoutReport;
 use App\Models\User;
+use App\Support\SourceChannel;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -25,9 +26,9 @@ final class PayoutReportController
                 return;
             }
             fwrite($stream, "\xEF\xBB\xBF");
-            fputcsv($stream, ['Nomor', 'Warga', 'Tujuan', 'Nomor tersamarkan', 'Nominal (Rp)', 'Status', 'ID provider', 'Lingkungan', 'Pelaksana'], ',', '"', '');
+            fputcsv($stream, ['Nomor', 'Warga', 'Asal kanal', 'Tujuan', 'Nomor tersamarkan', 'Nominal (Rp)', 'Status', 'ID provider', 'Lingkungan', 'Pelaksana'], ',', '"', '');
             foreach ($rows as $row) {
-                $values = [$row->request_number, $row->customer->name, $channels[$row->channel]['name'], $row->maskedNumber(), (string) $row->amount, $row->label(), $row->provider_id ?? '', 'Sandbox (tidak mengirim dana riil)', 'Sistem otomatis'];
+                $values = [$row->request_number, $row->customer->name, SourceChannel::label($row->source_channel), $channels[$row->channel]['name'], $row->maskedNumber(), (string) $row->amount, $row->label(), $row->provider_id ?? '', 'Sandbox (tidak mengirim dana riil)', 'Sistem otomatis'];
                 $safe = array_map(static fn (string $value): string => preg_match('/^[\s]*[=+@-]/u', $value) === 1 ? "'".$value : $value, $values);
                 fputcsv($stream, $safe, ',', '"', '');
             }

@@ -7,6 +7,7 @@ namespace App\Domain\Withdrawals\Services;
 use App\Authorization\PermissionChecker;
 use App\Domain\AuditReconciliation\Services\AuditLogger;
 use App\Domain\CustomersRegions\Models\ServiceArea;
+use App\Domain\Identity\Models\StaffServiceArea;
 use App\Domain\Identity\Queries\VisibleUsers;
 use App\Domain\Ledger\Models\IdempotencyKey;
 use App\Domain\Ledger\Services\LedgerService;
@@ -16,6 +17,7 @@ use App\Domain\Notifications\Support\NotificationDedupeKey;
 use App\Domain\Withdrawals\Enums\WithdrawalStatus;
 use App\Domain\Withdrawals\Models\WithdrawalRequest;
 use App\Models\User;
+use App\Support\SourceChannel;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
@@ -51,16 +53,18 @@ final readonly class WithdrawalRequestService
         $amount = $this->amount($data['amount'] ?? null);
         $location = $this->text($data['pickup_location'] ?? null, 'pickup_location', 3, 255);
         $pickupDate = $this->date($data['pickup_date'] ?? null);
+        $sourceChannel = SourceChannel::normalize($data['source_channel'] ?? null);
         $payloadHash = $this->payloadHash([
             'customer_id' => $customer->id,
             'rt_id' => $customer->customerProfile?->rt_id,
             'service_area_id' => $area->id,
+            'source_channel' => $sourceChannel,
             'amount' => $amount,
             'pickup_location' => $location,
             'pickup_date' => $pickupDate->toDateString(),
         ]);
 
-        return DB::transaction(function () use ($actor, $customer, $area, $amount, $location, $pickupDate, $idempotencyKey, $payloadHash): WithdrawalRequest {
+        return DB::transaction(function () use ($actor, $customer, $area, $amount, $location, $pickupDate, $sourceChannel, $idempotencyKey, $payloadHash): WithdrawalRequest {
             $actor = User::query()->whereKey($actor->id)->lockForUpdate()->firstOrFail();
             $this->authorize($actor, 'withdrawal.request');
             $existing = $this->existingIdempotency($actor, $idempotencyKey, $payloadHash);
@@ -75,6 +79,7 @@ final readonly class WithdrawalRequestService
                 'customer_id' => $customer->id,
                 'rt_id' => $customer->customerProfile?->rt_id,
                 'service_area_id' => $area->id,
+                'source_channel' => $sourceChannel,
                 'requested_by_id' => $actor->id,
                 'amount' => $amount,
                 'status' => WithdrawalStatus::Waiting,
@@ -84,7 +89,7 @@ final readonly class WithdrawalRequestService
             $hold = $this->ledger->createHold($customer, $withdrawal, $amount, 'withdrawal:'.$withdrawal->id.':hold');
             $withdrawal->forceFill(['balance_hold_id' => $hold->id])->save();
             $withdrawal->statusHistory()->create(['old_status' => null, 'new_status' => WithdrawalStatus::Waiting->value, 'actor_id' => $actor->id, 'reason' => 'Pengajuan pencairan dibuat.', 'occurred_at' => now()]);
-            $this->auditLogger->record($actor, 'withdrawal.requested', $withdrawal, [], ['status' => WithdrawalStatus::Waiting->value, 'amount' => $amount, 'hold_id' => $hold->id], $this->correlationId());
+            $this->auditLogger->record($actor, 'withdrawal.requested', $withdrawal, [], ['status' => WithdrawalStatus::Waiting->value, 'amount' => $amount, 'source_channel' => $sourceChannel, 'hold_id' => $hold->id], $this->correlationId());
             $key->forceFill(['status' => 'succeeded', 'result_type' => WithdrawalRequest::class, 'result_id' => $withdrawal->id])->save();
             $this->notify($withdrawal, 'Pengajuan pencairan diterima', 'Pengajuan '.$withdrawal->request_number.' telah menerima penahanan saldo.', 'withdrawal.requested');
 
@@ -114,7 +119,14 @@ final readonly class WithdrawalRequestService
         return $query->where(function (Builder $scope) use ($actor): void {
             $scope->where('customer_id', $actor->id)->orWhere('payer_id', $actor->id);
             if ($this->permissions->allows($actor, 'withdrawal.view') && $this->permissions->allows($actor, 'user.view.area')) {
-                $scope->orWhereIn('customer_id', $this->visibleUsers->queryFor($actor)->select('users.id'));
+                $today = today()->toDateString();
+                $activeAreas = StaffServiceArea::query()
+                    ->select('service_area_id')
+                    ->where('staff_profile_user_id', $actor->id)
+                    ->where(static fn (Builder $dates): Builder => $dates->whereNull('active_from')->orWhereDate('active_from', '<=', $today))
+                    ->where(static fn (Builder $dates): Builder => $dates->whereNull('active_to')->orWhereDate('active_to', '>=', $today))
+                    ->whereHas('serviceArea', static fn (Builder $area): Builder => $area->where('is_active', true));
+                $scope->orWhereIn('service_area_id', $activeAreas);
             }
         });
     }

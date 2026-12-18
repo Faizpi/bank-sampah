@@ -6,7 +6,11 @@
     <x-ui.panel :title="$link ? 'Telegram sudah tertaut' : 'Tautkan akun Anda'">
         <div class="grid gap-4">
             @if ($link)
-                <p>Telegram berakhiran {{ substr($link->telegram_id, -4) }}. Terhubung tanpa batas waktu selama akun dan hak akses tetap aktif.</p>
+                @if ($isExpired)
+                    <p role="alert" class="rounded-lg border border-terracotta bg-danger-bg p-3 text-body-sm font-medium text-deep-green">Telegram berakhiran {{ substr($link->telegram_id, -4) }}. Masa berlaku tautan {{ $linkExpiryDays }} hari telah berakhir{{ $link->authorized_until ? ' pada '.$link->authorized_until->setTimezone('Asia/Jakarta')->format('d/m/Y H:i').' WIB' : '' }}. Perpanjang melalui halaman ini agar bot dapat digunakan kembali.</p>
+                @else
+                    <p>Telegram berakhiran {{ substr($link->telegram_id, -4) }}. Berlaku hingga <strong>{{ $link->authorized_until?->setTimezone('Asia/Jakarta')->format('d/m/Y H:i') }} WIB</strong> (maksimal {{ $linkExpiryDays }} hari demi keamanan dan dapat diperpanjang kapan saja melalui halaman ini).</p>
+                @endif
                 @if ($needsVerification)<p role="status">Data keamanan akun berubah. Verifikasi ulang untuk menggunakan Telegram kembali.</p>@endif
             @endif
             @if (! $link || $needsVerification)<p>Masukkan kata sandi hanya di website ini. Setelah membuka bot, kembali ke halaman ini untuk mengonfirmasi Telegram Anda.</p>@endif
@@ -14,6 +18,7 @@
             <x-ui.input name="telegram_password" type="password" label="Kata sandi akun saat ini" placeholder="Masukkan kata sandi di website, bukan di chat" wire:model="password" autocomplete="current-password" :error="$errors->first('password')" />
             <div class="flex flex-wrap gap-3">
                 @if (! $link || $needsVerification)<x-ui.button wire:click="begin" wire:loading.attr="disabled">{{ $link ? 'Verifikasi ulang akun' : 'Buat tautan sekali pakai' }}</x-ui.button>@endif
+                @if ($link && ! $needsVerification)<x-ui.button wire:click="renew" wire:loading.attr="disabled">Perpanjang {{ $linkExpiryDays }} hari</x-ui.button>@endif
                 @if ($link)<x-ui.button variant="danger" type="button" x-on:click="$dispatch('open-dialog', { id: 'telegram-revoke', invoker: $el })">Putuskan Telegram</x-ui.button>@endif
             </div>
             @if ($challenge && $linkUrl)

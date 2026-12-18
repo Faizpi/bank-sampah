@@ -36,6 +36,10 @@
             <dd class="mt-1 font-medium">Sistem otomatis</dd>
         </div>
         <div>
+            <dt class="text-xs font-medium text-text-secondary">Asal kanal</dt>
+            <dd class="mt-1 font-semibold text-deep-green">{{ \App\Support\SourceChannel::label($payout->source_channel) }}</dd>
+        </div>
+        <div>
             <dt class="text-xs font-medium text-text-secondary">Diajukan</dt>
             <dd class="mt-1 font-medium">{{ $payout->created_at?->translatedFormat('d M Y H:i') }}</dd>
         </div>

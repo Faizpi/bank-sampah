@@ -10,6 +10,7 @@ use App\Domain\AuditReconciliation\Services\AuditRetentionService;
 use App\Domain\Operations\Models\BackupLog;
 use App\Domain\Operations\Services\BackupArtifact;
 use App\Domain\Operations\Services\BackupArtifactPair;
+use App\Domain\Operations\Services\BackupExecutionService;
 use App\Domain\Operations\Services\BackupLifecycleService;
 use App\Domain\Operations\Services\BackupRequest;
 use App\Domain\Operations\Services\OperationalHealthService;
@@ -25,10 +26,13 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
+use Livewire\WithFileUploads;
 use UnitEnum;
 
 class OperationsDashboard extends Page
 {
+    use WithFileUploads;
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedWrenchScrewdriver;
 
     protected static string|UnitEnum|null $navigationGroup = 'Administrasi sistem';
@@ -106,6 +110,22 @@ class OperationsDashboard extends Page
     public string $restoreEvidenceReference = '';
 
     public string $restoreResult = '';
+
+    public string $quickBackupPassword = '';
+
+    public int $quickBackupRetentionDays = 30;
+
+    public string $restoreFromLogId = '';
+
+    public string $restoreFromLogPassword = '';
+
+    public mixed $restoreSqlFile = null;
+
+    public string $restoreSqlPassword = '';
+
+    public string $integrityCheckMessage = '';
+
+    public ?bool $integrityCheckOk = null;
 
     public static function canAccess(): bool
     {
@@ -363,6 +383,123 @@ class OperationsDashboard extends Page
         $this->dispatch('close-dialog', id: 'restore-verification-dialog');
     }
 
+    public function runQuickBackup(): void
+    {
+        $this->assertPageOperation(__FUNCTION__);
+        $this->validate([
+            'quickBackupRetentionDays' => ['required', 'integer', 'min:1', 'max:365'],
+            'quickBackupPassword' => ['required', 'string', 'min:1'],
+        ], [
+            'quickBackupPassword.required' => 'Masukkan kata sandi Admin untuk membuat cadangan.',
+        ]);
+
+        try {
+            $backup = app(BackupExecutionService::class)->createBackupPair(
+                actor: $this->actor(),
+                password: $this->quickBackupPassword,
+                retentionDays: $this->quickBackupRetentionDays,
+                correlationId: $this->correlationId(),
+            );
+            session()->flash('operations_notice', 'Cadangan otomatis #'.$backup->getKey().' berhasil dibuat (SQL + Media ZIP + SHA-256).');
+            $this->integrityCheckMessage = '';
+            $this->integrityCheckOk = null;
+        } catch (ValidationException $exception) {
+            $message = collect($exception->errors())->flatten()->first() ?? 'Gagal membuat cadangan.';
+            throw ValidationException::withMessages(['quickBackupPassword' => $message]);
+        } finally {
+            $this->quickBackupPassword = '';
+        }
+    }
+
+    public function verifyBackupIntegrity(int $backupId): void
+    {
+        $this->assertPageOperation(__FUNCTION__);
+        $backup = BackupLog::query()->findOrFail($backupId);
+        $result = app(BackupExecutionService::class)->verifyIntegrity($this->actor(), $backup);
+        $this->integrityCheckOk = $result['exists'] && $result['database_ok'] && $result['media_ok'];
+        $this->integrityCheckMessage = 'Cadangan #'.$backup->id.': '.$result['message'];
+    }
+
+    public function selectBackupForRestore(int $backupId): void
+    {
+        $this->restoreFromLogId = (string) $backupId;
+        $this->restoreFromLogPassword = '';
+        $this->resetValidation(['restoreFromLogId', 'restoreFromLogPassword']);
+    }
+
+    public function restoreBackupById(): void
+    {
+        $this->assertPageOperation(__FUNCTION__);
+        $this->validate([
+            'restoreFromLogId' => ['required', 'integer', 'min:1'],
+            'restoreFromLogPassword' => ['required', 'string', 'min:1'],
+        ], [
+            'restoreFromLogPassword.required' => 'Masukkan kata sandi Admin untuk konfirmasi pemulihan.',
+        ]);
+
+        $backup = BackupLog::query()->findOrFail((int) $this->restoreFromLogId);
+
+        try {
+            $result = app(BackupExecutionService::class)->restoreFromBackup(
+                actor: $this->actor(),
+                backup: $backup,
+                password: $this->restoreFromLogPassword,
+                correlationId: $this->correlationId(),
+            );
+            session()->flash(
+                'operations_notice',
+                sprintf(
+                    'Pemulihan dari cadangan #%d berhasil (%d tabel basis data, %d berkas media dipulihkan; verifikasi SHA-256 lulus).',
+                    $backup->id,
+                    $result['tables_restored'],
+                    $result['media_files_restored'],
+                ),
+            );
+            $this->restoreFromLogId = '';
+            $this->dispatch('close-dialog', id: 'drp-restore-backup-dialog');
+        } catch (ValidationException $exception) {
+            $message = collect($exception->errors())->flatten()->first() ?? 'Pemulihan gagal.';
+            throw ValidationException::withMessages(['restoreFromLogPassword' => $message]);
+        } finally {
+            $this->restoreFromLogPassword = '';
+        }
+    }
+
+    public function restoreUploadedSql(): void
+    {
+        $this->assertPageOperation(__FUNCTION__);
+        $this->validate([
+            'restoreSqlFile' => ['required', 'file', 'max:51200'],
+            'restoreSqlPassword' => ['required', 'string', 'min:1'],
+        ], [
+            'restoreSqlFile.required' => 'Pilih berkas cadangan .sql terlebih dahulu.',
+            'restoreSqlPassword.required' => 'Masukkan kata sandi Admin untuk konfirmasi pemulihan.',
+        ]);
+
+        $file = $this->restoreSqlFile;
+        if (! $file instanceof TemporaryUploadedFile || ! str_ends_with(strtolower($file->getClientOriginalName()), '.sql')) {
+            $this->restoreSqlPassword = '';
+            throw ValidationException::withMessages(['restoreSqlFile' => 'Berkas harus berformat .sql.']);
+        }
+
+        try {
+            $content = (string) file_get_contents($file->getRealPath());
+            $result = app(BackupExecutionService::class)->restoreFromUploadedSql(
+                actor: $this->actor(),
+                sqlContent: $content,
+                password: $this->restoreSqlPassword,
+                correlationId: $this->correlationId(),
+            );
+            session()->flash('operations_notice', sprintf('Basis data berhasil dipulihkan dari berkas SQL (%d tabel aktif, SHA-256: %s...).', $result['tables_restored'], substr($result['sha256'], 0, 16)));
+            $this->restoreSqlFile = null;
+        } catch (ValidationException $exception) {
+            $message = collect($exception->errors())->flatten()->first() ?? 'Pemulihan SQL gagal.';
+            throw ValidationException::withMessages(['restoreSqlPassword' => $message]);
+        } finally {
+            $this->restoreSqlPassword = '';
+        }
+    }
+
     /** @return array<string, mixed> */
     protected function getViewData(): array
     {
@@ -377,9 +514,13 @@ class OperationsDashboard extends Page
             ])->latest('id')->limit(20)->get()
             : collect();
 
+        $execution = app(BackupExecutionService::class);
+        $localBackupIds = $backups->filter(static fn (BackupLog $backup): bool => $execution->hasLocalArtifacts($backup))->pluck('id')->all();
+
         return [
             'health' => $canInspectHealth ? app(OperationalHealthService::class)->check()->toArray() : [],
             'backups' => $backups,
+            'localBackupIds' => $localBackupIds,
             'canManageSettings' => $permissions->allows($actor, 'system.settings.manage'),
             'canManageMaintenance' => $permissions->allows($actor, 'system.maintenance'),
             'canRunBackup' => $permissions->allows($actor, 'backup.run'),
@@ -490,12 +631,12 @@ class OperationsDashboard extends Page
     private function assertPageOperation(string $operation): void
     {
         $allowed = match (static::class) {
-            self::class => ['saveSettings', 'toggleMaintenance', 'previewRetention', 'executeRetention', 'previewMediaRetention', 'executeMediaRetention', 'recordBackupMetadata', 'recordRestoreVerification'],
+            self::class => ['saveSettings', 'toggleMaintenance', 'previewRetention', 'executeRetention', 'previewMediaRetention', 'executeMediaRetention', 'recordBackupMetadata', 'recordRestoreVerification', 'runQuickBackup', 'verifyBackupIntegrity', 'restoreBackupById', 'restoreUploadedSql'],
             TechnicalSettingsPage::class => ['saveSettings'],
             TechnicalMaintenancePage::class => ['toggleMaintenance'],
             TechnicalAuditRetentionPage::class => ['previewRetention', 'executeRetention'],
             TechnicalMediaRetentionPage::class => ['previewMediaRetention', 'executeMediaRetention'],
-            TechnicalBackupsPage::class => ['recordBackupMetadata', 'recordRestoreVerification'],
+            TechnicalBackupsPage::class => ['recordBackupMetadata', 'recordRestoreVerification', 'runQuickBackup', 'verifyBackupIntegrity', 'restoreBackupById', 'restoreUploadedSql'],
             default => [],
         };
         abort_unless(in_array($operation, $allowed, true), 403);

@@ -57,7 +57,7 @@ it('keeps financial limits and destructive action warnings after removing techni
     expect(file_get_contents(resource_path('views/filament/backoffice/technical-settings.blade.php')))
         ->toContain('Minimum pencairan (Rp)', 'min="5000"', 'max="1000000"', 'Simpan pengaturan');
     expect(file_get_contents(resource_path('views/filament/backoffice/technical-backups.blade.php')))
-        ->toContain('Buat berkas cadangan secara terpisah', 'Halaman ini tidak memulihkan data.');
+        ->toContain('Buat berkas cadangan secara terpisah', 'Konfirmasi kata sandi Admin', 'Pulihkan dari berkas SQL');
     expect(file_get_contents(resource_path('views/filament/backoffice/technical-audit-retention.blade.php')))
         ->toContain('dihapus dan tidak dapat dipulihkan', 'Pratinjau berlaku 10 menit.');
     expect(file_get_contents(resource_path('views/filament/backoffice/technical-media-retention.blade.php')))

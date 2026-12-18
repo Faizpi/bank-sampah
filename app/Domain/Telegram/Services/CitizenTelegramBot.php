@@ -20,6 +20,7 @@ use App\Domain\Withdrawals\Models\WithdrawalRequest;
 use App\Domain\Withdrawals\Services\WithdrawalMinimum;
 use App\Domain\Withdrawals\Services\WithdrawalService;
 use App\Models\User;
+use App\Support\SourceChannel;
 use App\Support\StatusLabel;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Validation\ValidationException;
@@ -133,10 +134,11 @@ final class CitizenTelegramBot
             }
         } elseif ($command === 'citizen.submit') {
             abort_unless($ctx->conversation->state === 'citizen.review', 422);
+            $telegramPayload = [...$data, 'source_channel' => SourceChannel::TELEGRAM];
             $record = match ($data['flow']) {
-                'pickup' => app(PickupService::class)->submit($actor, $data, $data['items'], app(TelegramFiles::class)->uploads($ctx->connection(), $data['photos']), $ctx->key('pickup')),
-                'withdrawal' => app(WithdrawalService::class)->request($actor, $data, $ctx->key('withdrawal')),
-                'grocery' => app(GroceryService::class)->request($actor, $data, $ctx->key('grocery')),
+                'pickup' => app(PickupService::class)->submit($actor, $telegramPayload, $data['items'], app(TelegramFiles::class)->uploads($ctx->connection(), $data['photos']), $ctx->key('pickup')),
+                'withdrawal' => app(WithdrawalService::class)->request($actor, $telegramPayload, $ctx->key('withdrawal')),
+                'grocery' => app(GroceryService::class)->request($actor, $telegramPayload, $ctx->key('grocery')),
                 default => abort(422),
             };
             $kind = $data['flow'] === 'withdrawal' ? 'cash' : $data['flow'];

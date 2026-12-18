@@ -34,6 +34,7 @@ use LogicException;
  * @property int|null $balance_hold_id
  * @property int $requested_by_id
  * @property int|null $payer_id
+ * @property string|null $source_channel
  * @property CarbonImmutable|null $paid_at
  */
 final class WithdrawalRequest extends Model
@@ -53,7 +54,7 @@ final class WithdrawalRequest extends Model
         'physical_handed_over_at',
         'cancellation_requested_at', 'cancellation_request_reason',
         'claimed_at', 'claim_released_at', 'exception_reported_at', 'exception_reason', 'exception_resolved_by_id', 'exception_resolved_at', 'exception_resolution', 'settlement_payload_hash',
-        'request_number', 'customer_id', 'rt_id', 'service_area_id', 'requested_by_id', 'amount', 'status', 'balance_hold_id', 'payer_id',
+        'request_number', 'customer_id', 'rt_id', 'service_area_id', 'source_channel', 'requested_by_id', 'amount', 'status', 'balance_hold_id', 'payer_id',
         'pickup_location', 'pickup_date', 'paid_at',
         'rejection_reason', 'cancellation_reason', 'proof_media_id', 'receipt_ledger_entry_id',
     ];
@@ -142,7 +143,7 @@ final class WithdrawalRequest extends Model
     {
         self::updating(static function (self $withdrawal): void {
             $dirty = array_keys($withdrawal->getDirty());
-            $immutable = ['customer_id', 'rt_id', 'service_area_id', 'requested_by_id', 'amount', 'balance_hold_id', 'request_number'];
+            $immutable = ['customer_id', 'rt_id', 'service_area_id', 'source_channel', 'requested_by_id', 'amount', 'balance_hold_id', 'request_number'];
             $holdIsBeingAttached = $withdrawal->isDirty('balance_hold_id') && $withdrawal->getOriginal('balance_hold_id') === null;
             if (array_intersect($immutable, $dirty) !== [] && ! ($holdIsBeingAttached && count(array_diff($dirty, ['balance_hold_id', 'updated_at'])) === 0)) {
                 throw new LogicException('Pencairan dan nominalnya immutable setelah pengajuan.');

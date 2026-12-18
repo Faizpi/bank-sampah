@@ -9,6 +9,7 @@ use App\Domain\WasteMaster\Models\WasteType;
 use App\Livewire\Concerns\InteractsWithMediaPicker;
 use App\Models\User;
 use App\Support\LocalInput;
+use App\Support\SourceChannel;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\ValidationException;
@@ -124,6 +125,7 @@ final class PickupRequestForm extends Component
                 'address' => $this->address,
                 'selected_date' => $this->selectedDate,
                 'notes' => $this->notes,
+                'source_channel' => SourceChannel::WEB,
             ], $this->items, $this->photos, $this->idempotencyKey);
         } catch (ValidationException $exception) {
             $errors = $exception->validator->errors();

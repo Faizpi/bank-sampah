@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Telegram\Services;
 
+use App\Support\StaffAreaPresenter;
 use Illuminate\Validation\ValidationException;
 
 final class TelegramBot
@@ -24,9 +25,11 @@ final class TelegramBot
             if ($command === 'cancel-input') {
                 $ctx->say('ℹ️ Pengisian dihentikan. Pengajuan yang sudah dikirim dan draf setoran tersimpan tidak dibatalkan.', [BotContext::button('🏠 Menu', 'menu')]);
             } elseif ($command === 'help') {
-                $ctx->say("❓ Panduan Bot\nGunakan tombol menu. /menu membuka menu; /batal menghentikan pengisian, bukan membatalkan transaksi. Akun dapat dipakai selama Telegram tetap tertaut dan hak aksesnya masih sah. /keluar menampilkan cara memutus tautan melalui website. Jangan kirim kata sandi di chat.", [['label' => '🔗 Profil Telegram', 'url' => route('telegram.settings')], BotContext::button('🏠 Menu', 'menu')]);
+                $days = max(1, (int) config('telegram.link_expiry_days', 7));
+                $ctx->say("❓ Panduan Bot\nGunakan tombol menu. /menu membuka menu; /batal menghentikan pengisian, bukan membatalkan transaksi. Tautan akun berlaku ".$days." hari demi keamanan dan dapat diperpanjang melalui Profil → Telegram di website. /keluar menampilkan cara memutus tautan melalui website. Jangan kirim kata sandi di chat.", [['label' => '🔗 Profil Telegram', 'url' => route('telegram.settings')], BotContext::button('🏠 Menu', 'menu')]);
             } elseif ($command === 'logout' && $ctx->link !== null) {
-                $ctx->say("🔗 Putuskan Tautan Telegram\nUntuk keluar dari akun ini, pilih Putuskan Telegram melalui Profil → Telegram di website. Sampai tautan diputus, akun tetap terhubung dan notifikasi mengikuti pilihan Anda. Pengajuan dan saldo tidak dibatalkan.", [['label' => '🔗 Pengaturan Telegram', 'url' => route('telegram.settings')], BotContext::button('🏠 Menu', 'menu')]);
+                $until = $ctx->link->authorized_until?->setTimezone('Asia/Jakarta')->format('d/m/Y H:i');
+                $ctx->say("🔗 Putuskan Tautan Telegram\nUntuk keluar dari akun ini sebelum masa berlaku berakhir".($until ? ' ('.$until.' WIB)' : '').", pilih Putuskan Telegram melalui Profil → Telegram di website. Pengajuan dan saldo tidak dibatalkan.", [['label' => '🔗 Pengaturan Telegram', 'url' => route('telegram.settings')], BotContext::button('🏠 Menu', 'menu')]);
             } else {
                 $this->menu($ctx);
             }
@@ -57,6 +60,9 @@ final class TelegramBot
         if ($ctx->link !== null) {
             $actor = $ctx->actor();
             $title .= "\n👤 Akun: ".$actor->name.' · '.$actor->role->value;
+            if ($actor->hasRole('petugas', 'bendahara')) {
+                $title .= "\n📍 Wilayah: ".StaffAreaPresenter::summaryLine($actor);
+            }
             $buttons = match ($actor->role->value) {
                 'warga' => [
                     BotContext::button('💰 Saldo', 'citizen.balance'),

@@ -64,9 +64,11 @@ final class ProcessTelegramUpdate
                 } else {
                     if ($link !== null) {
                         app(TelegramAccess::class)->actor($link);
+                        $updates = ['last_activity_at' => now()];
                         if ($link->blocked_at !== null) {
-                            $link->forceFill(['blocked_at' => null])->save();
+                            $updates['blocked_at'] = null;
                         }
+                        $link->forceFill($updates)->save();
                     }
                     $context = new BotContext($id, $update->telegram_id, $link, $conversation);
                     $command = '';
@@ -94,7 +96,13 @@ final class ProcessTelegramUpdate
                 $update->forceFill(['status' => 'processed', 'payload' => [], 'processed_at' => now(), 'error_code' => null])->save();
             }, 5);
         } catch (ValidationException|AuthorizationException|ModelNotFoundException|InvalidValue|HttpExceptionInterface $exception) {
-            $text = $exception instanceof ValidationException ? '⚠️ '.implode("\n", array_map(static fn (array $messages): string => implode(' ', $messages), $exception->errors())) : '⚠️ Akses atau status sudah berubah. Ketik /menu untuk memeriksa kembali. Jangan mengulang serah fisik.';
+            if ($exception instanceof ValidationException) {
+                $text = '⚠️ '.implode("\n", array_map(static fn (array $messages): string => implode(' ', $messages), $exception->errors()));
+            } elseif ($exception instanceof AuthorizationException && str_contains($exception->getMessage(), 'Masa berlaku tautan')) {
+                $text = '⏰ '.$exception->getMessage();
+            } else {
+                $text = '⚠️ Akses atau status sudah berubah. Ketik /menu untuk memeriksa kembali. Jangan mengulang serah fisik.';
+            }
             $this->fail($update, $text, true);
         } catch (TelegramApiFailure $exception) {
             $update->refresh()->forceFill(['error_code' => $exception->errorCode])->save();

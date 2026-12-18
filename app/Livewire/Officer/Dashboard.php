@@ -14,6 +14,7 @@ use App\Domain\Pickups\Models\PickupRequest;
 use App\Domain\Pickups\Services\PickupService;
 use App\Models\User;
 use App\Support\Auth\AuthenticatedUserRedirector;
+use App\Support\StaffAreaPresenter;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Livewire\Attributes\Layout;
@@ -111,6 +112,7 @@ final class Dashboard extends Component
             'tasks' => $tasks,
             'priorityTask' => $priorityTask,
             'identificationHref' => route('officer.customer-identification'),
+            'activeAreaSummary' => StaffAreaPresenter::summaryLine($actor),
         ]);
     }
 }

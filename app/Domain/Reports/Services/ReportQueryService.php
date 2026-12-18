@@ -16,6 +16,7 @@ use App\Domain\Pickups\Models\PickupRequest;
 use App\Domain\Reports\Enums\ReportType;
 use App\Domain\Withdrawals\Models\WithdrawalRequest;
 use App\Models\User;
+use App\Support\SourceChannel;
 use App\Support\StatusLabel;
 use App\Support\WeightFormatter;
 use BackedEnum;
@@ -57,11 +58,11 @@ final readonly class ReportQueryService
     /** @var array<string, list<string>> */
     private const REPORT_COLUMNS = [
         'deposits' => ['deposit_number', 'occurred_at', 'customer_number', 'customer_name', 'rt', 'service_area', 'staff_name', 'method', 'location', 'status', 'total_weight_kg', 'total_value'],
-        'withdrawals' => ['request_number', 'paid_at', 'customer_number', 'customer_name', 'rt', 'service_area', 'payer_name', 'pickup_location', 'pickup_date', 'status', 'amount'],
-        'groceries' => ['request_number', 'handed_over_at', 'customer_number', 'customer_name', 'rt', 'service_area', 'package_name', 'package_contents', 'claimant_name', 'handover_staff_name', 'availability_note', 'status', 'value_snapshot'],
-        'pickups' => ['request_number', 'customer_name', 'rt', 'service_area', 'address', 'selected_date', 'scheduled_date', 'assigned_staff_name', 'estimated_weight_kg', 'notes', 'completed_at', 'status'],
+        'withdrawals' => ['request_number', 'paid_at', 'customer_number', 'customer_name', 'rt', 'service_area', 'source_channel', 'payer_name', 'pickup_location', 'pickup_date', 'status', 'amount'],
+        'groceries' => ['request_number', 'handed_over_at', 'customer_number', 'customer_name', 'rt', 'service_area', 'source_channel', 'package_name', 'package_contents', 'claimant_name', 'handover_staff_name', 'availability_note', 'status', 'value_snapshot'],
+        'pickups' => ['request_number', 'customer_name', 'rt', 'service_area', 'source_channel', 'address', 'selected_date', 'scheduled_date', 'assigned_staff_name', 'estimated_weight_kg', 'notes', 'completed_at', 'status'],
         'participation' => ['deposit_number', 'occurred_at', 'customer_number', 'customer_name', 'rt', 'service_area', 'staff_name', 'method', 'location', 'status', 'total_weight_kg', 'total_value'],
-        'digital_payouts' => ['request_number', 'created_at', 'customer_name', 'rt', 'service_area', 'channel', 'masked_number', 'status', 'amount', 'provider_id', 'environment', 'executor'],
+        'digital_payouts' => ['request_number', 'created_at', 'customer_name', 'rt', 'service_area', 'source_channel', 'channel', 'masked_number', 'status', 'amount', 'provider_id', 'environment', 'executor'],
     ];
 
     /** @var array<string, list<array{key: string, label: string, format: string}>> */
@@ -519,15 +520,25 @@ final readonly class ReportQueryService
         if ($record instanceof SandboxPayout) {
             $channels = app(PayoutChannels::class)->all();
             $channelName = $channels[$record->channel]['name'] ?? strtoupper((string) $record->channel);
+            $parts = [$channelName.' (simulasi)', $record->maskedNumber()];
+            if ($record->source_channel !== null) {
+                $parts[] = SourceChannel::label($record->source_channel);
+            }
+            $parts[] = 'Sistem';
 
-            return $channelName.' (simulasi) · '.$record->maskedNumber().' · Sistem';
+            return implode(' · ', $parts);
         }
         if ($type === ReportType::Pickups) {
             $area = $record->getRelation('serviceArea');
             $areaName = $this->displayValue($area?->getAttribute('name'));
             $address = $this->displayValue($record->getAttribute('address'));
+            $source = $record->getAttribute('source_channel');
 
-            return $this->joinDisplayValues([$areaName, $address], ' · ', 'Penjemputan terjadwal');
+            return $this->joinDisplayValues(
+                $source !== null ? [$areaName, $address, SourceChannel::label((string) $source)] : [$areaName, $address],
+                ' · ',
+                'Penjemputan terjadwal',
+            );
         }
 
         return match ($type) {
@@ -535,14 +546,16 @@ final readonly class ReportQueryService
                 WeightFormatter::format($record->getAttribute('total_weight_kg'), fixedTwoDecimals: true).' kg',
                 $this->displayValue($record->getAttribute('method')),
             ], ' · ', 'Setoran sampah'),
-            ReportType::Withdrawals => $this->joinDisplayValues([
+            ReportType::Withdrawals => $this->joinDisplayValues(array_filter([
+                $record->getAttribute('source_channel') !== null ? SourceChannel::label((string) $record->getAttribute('source_channel')) : '',
                 $this->displayValue($record->getAttribute('pickup_location')),
                 $this->displayValue($record->getAttribute('recipient_reference')),
-            ], ' · ', 'Pencairan saldo'),
-            ReportType::Groceries => $this->joinDisplayValues([
+            ], static fn (string $value): bool => $value !== ''), ' · ', 'Pencairan saldo'),
+            ReportType::Groceries => $this->joinDisplayValues(array_filter([
+                $record->getAttribute('source_channel') !== null ? SourceChannel::label((string) $record->getAttribute('source_channel')) : '',
                 $this->displayValue(data_get($record->getAttribute('package_snapshot'), 'code')),
                 $this->displayValue($record->getAttribute('availability_note')),
-            ], ' · ', 'Penukaran sembako'),
+            ], static fn (string $value): bool => $value !== ''), ' · ', 'Penukaran sembako'),
             ReportType::DigitalPayouts => '',
         };
     }

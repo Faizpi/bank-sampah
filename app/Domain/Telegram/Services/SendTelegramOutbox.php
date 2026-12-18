@@ -47,7 +47,7 @@ final class SendTelegramOutbox
             try {
                 if ($message->private) {
                     $link = TelegramLink::query()->whereKey($message->link_id)->where('telegram_id', $message->telegram_id)->first();
-                    if ($link === null || $link->generation !== $message->getAttribute('generation') || $link->blocked_at !== null || ($message->category !== 'reply' && ! (bool) $link->getAttribute($message->category))) {
+                    if ($link === null || $link->isExpired() || $link->generation !== $message->getAttribute('generation') || $link->blocked_at !== null || ($message->category !== 'reply' && ! (bool) $link->getAttribute($message->category))) {
                         $message->forceFill(['status' => 'cancelled'])->save();
 
                         continue;

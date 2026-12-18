@@ -25,15 +25,19 @@ final class TelegramAccess
 
     public function actor(TelegramLink $link): User
     {
-        if (! TelegramLink::query()->whereKey($link->id)->where('user_id', $link->user_id)->where('telegram_id', $link->telegram_id)->where('generation', $link->generation)->exists()) {
+        $current = TelegramLink::query()->whereKey($link->id)->where('user_id', $link->user_id)->where('telegram_id', $link->telegram_id)->where('generation', $link->generation)->first();
+        if ($current === null) {
             throw new AuthorizationException('Tautan Telegram sudah dicabut atau diganti.');
         }
-        $actor = User::query()->find($link->user_id);
+        if ($current->isExpired()) {
+            throw new AuthorizationException('Masa berlaku tautan Telegram telah berakhir. Perpanjang melalui Profil → Telegram di website.');
+        }
+        $actor = User::query()->find($current->user_id);
         if ($actor === null) {
             throw new AuthorizationException('Akses Telegram tidak lagi berlaku.');
         }
         $this->eligible($actor);
-        if (! hash_equals($link->account_fingerprint, self::fingerprint($actor))) {
+        if (! hash_equals($current->account_fingerprint, self::fingerprint($actor))) {
             throw new AuthorizationException('Akun berubah. Perbarui penautan melalui website.');
         }
 

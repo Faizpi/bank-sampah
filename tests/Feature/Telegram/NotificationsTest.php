@@ -76,17 +76,18 @@ it('never publishes a rolled back transaction', function (): void {
     expect(LedgerEntry::count())->toBe(0)->and(TelegramOutbox::count())->toBe(0);
 });
 
-it('sends an opted in weekly summary once without changing the persistent link', function (): void {
+it('sends an opted in weekly summary once without changing the active link validity', function (): void {
     ($this->credit)();
     $this->link->forceFill(['summaries' => true])->save();
     $before = $this->link->only(['id', 'generation', 'account_fingerprint']);
+    $beforeExpiry = $this->link->authorized_until?->toIso8601String();
     $this->travelTo(CarbonImmutable::parse('2026-10-26 09:00', 'Asia/Jakarta'));
     app(TelegramNotifications::class)->produce();
     app(TelegramNotifications::class)->produce();
     $summary = TelegramOutbox::where('category', 'summaries')->firstOrFail();
     expect($summary->payload['text'])->toContain('75.000')->and(TelegramOutbox::where('category', 'summaries')->count())->toBe(1);
     expect($this->link->fresh()->only(['id', 'generation', 'account_fingerprint']))->toBe($before)
-        ->and($this->link->fresh()->getAttribute('authorized_until'))->toBeNull();
+        ->and($this->link->fresh()->authorized_until?->toIso8601String())->toBe($beforeExpiry);
 });
 
 it('rate limits reminders and rechecks the request before a delayed delivery', function (): void {
@@ -124,6 +125,7 @@ it('keeps scheduled digests silent during quiet hours', function (): void {
     expect(TelegramOutbox::where('category', 'summaries')->count())->toBe(0)
         ->and(TelegramOutbox::where('category', 'announcements')->count())->toBe(0);
     $this->travelTo(CarbonImmutable::parse('2026-11-02 09:10', 'Asia/Jakarta'));
+    $this->link->forceFill(['authorized_until' => now()->addDays(7)])->save();
     app(TelegramNotifications::class)->produce();
     expect(TelegramOutbox::where('category', 'summaries')->count())->toBe(1)
         ->and(TelegramOutbox::where('category', 'announcements')->count())->toBe(1);

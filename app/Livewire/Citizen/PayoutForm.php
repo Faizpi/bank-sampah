@@ -11,6 +11,7 @@ use App\Domain\Payouts\Services\PayoutService;
 use App\Domain\Withdrawals\Services\WithdrawalService;
 use App\Models\User;
 use App\Support\LocalInput;
+use App\Support\SourceChannel;
 use Illuminate\Contracts\View\View;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
@@ -70,7 +71,7 @@ final class PayoutForm extends Component
         if ($this->reviewHash === null || ! hash_equals($this->reviewHash, hash('sha256', json_encode($quote, JSON_THROW_ON_ERROR)))) {
             throw ValidationException::withMessages(['payout' => 'Periksa kembali ringkasan sebelum mengonfirmasi pencairan simulasi.']);
         }
-        $row = $service->request($this->actor(), [...$this->data(), 'confirmed' => true], $this->idempotencyKey);
+        $row = $service->request($this->actor(), [...$this->data(), 'confirmed' => true, 'source_channel' => SourceChannel::WEB], $this->idempotencyKey);
         $this->redirectRoute('citizen.payout.show', ['payout' => $row], navigate: true);
     }
 

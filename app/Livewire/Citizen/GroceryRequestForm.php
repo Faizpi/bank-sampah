@@ -7,6 +7,7 @@ namespace App\Livewire\Citizen;
 use App\Domain\Groceries\Services\GroceryService;
 use App\Domain\Ledger\Models\LedgerAccount;
 use App\Models\User;
+use App\Support\SourceChannel;
 use Illuminate\Contracts\View\View;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
@@ -61,6 +62,7 @@ final class GroceryRequestForm extends Component
             $redemption = $service->request($actor, [
                 'package_id' => $this->packageId,
                 'service_area_id' => $validated['serviceAreaId'] ?? null,
+                'source_channel' => SourceChannel::WEB,
             ], $this->idempotencyKey);
         } catch (ValidationException $exception) {
             $this->presentRequestErrors($exception);

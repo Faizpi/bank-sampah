@@ -8,6 +8,7 @@ use App\Authorization\PermissionChecker;
 use App\Domain\Withdrawals\Services\WithdrawalService;
 use App\Models\User;
 use App\Support\Auth\AuthenticatedUserRedirector;
+use App\Support\StaffAreaPresenter;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
@@ -43,6 +44,7 @@ final class Dashboard extends Component
             'canViewReports' => $permissions->allows($actor, 'report.view'),
             'readyPayments' => $readyPayments,
             'readyPaymentTotal' => (int) $readyPayments->sum('amount'),
+            'activeAreaSummary' => StaffAreaPresenter::summaryLine($actor),
         ]);
     }
 }

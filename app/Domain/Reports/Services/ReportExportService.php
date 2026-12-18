@@ -20,6 +20,7 @@ use App\Domain\Reports\Enums\ReportType;
 use App\Domain\Reports\Models\ReportExport;
 use App\Domain\Withdrawals\Models\WithdrawalRequest;
 use App\Models\User;
+use App\Support\SourceChannel;
 use BackedEnum;
 use DateTimeImmutable;
 use DateTimeInterface;
@@ -258,6 +259,7 @@ final readonly class ReportExportService
                 'Nama Warga' => (string) data_get($record, 'customer.name', ''),
                 'RT' => (string) data_get($record, 'rt.name', ''),
                 'Area Layanan' => (string) data_get($record, 'serviceArea.name', ''),
+                'Asal Kanal' => SourceChannel::label($record->source_channel),
                 'Tujuan' => (app(PayoutChannels::class)->all()[$record->channel]['name'] ?? strtoupper((string) $record->channel)).' (simulasi)',
                 'Nomor Tersamarkan' => $record->maskedNumber(),
                 'Status Simulasi' => $record->label(),
@@ -273,6 +275,7 @@ final readonly class ReportExportService
                 'Nama Nasabah' => (string) data_get($record, 'customer.name', ''),
                 'RT' => (string) data_get($record, 'customer.customerProfile.rt.name', ''),
                 'Area Layanan' => $this->serviceAreas(data_get($record, 'customer.customerProfile.rt.serviceAreas')),
+                'Asal Kanal' => SourceChannel::label($record->source_channel),
                 'Petugas Pembayar' => (string) data_get($record, 'payer.name', ''),
                 'Lokasi Pengambilan' => $record->pickup_location ?? '',
                 'Tanggal Pengambilan' => $record->pickup_date ?? '',
@@ -286,6 +289,7 @@ final readonly class ReportExportService
                 'Nama Nasabah' => (string) data_get($record, 'customer.name', ''),
                 'RT' => (string) data_get($record, 'customer.customerProfile.rt.name', ''),
                 'Area Layanan' => $this->serviceAreas(data_get($record, 'customer.customerProfile.rt.serviceAreas')),
+                'Asal Kanal' => SourceChannel::label($record->source_channel),
                 'Nama Paket' => (string) (($record->package_snapshot ?? [])['name'] ?? ''),
                 'Isi Paket' => (string) (($record->package_snapshot ?? [])['contents'] ?? ''),
                 'Pengambil tugas' => (string) data_get($record, 'claimant.name', ''),
@@ -299,6 +303,7 @@ final readonly class ReportExportService
                 'Nama Nasabah' => (string) data_get($record, 'customer.name', ''),
                 'RT' => (string) data_get($record, 'rt.name', ''),
                 'Area Layanan' => (string) data_get($record, 'serviceArea.name', ''),
+                'Asal Kanal' => SourceChannel::label($record->source_channel),
                 'Alamat Penjemputan' => $record->address ?? '',
                 'Tanggal Pilihan' => $this->dateValue($record->selected_date),
                 'Tanggal Terjadwal' => $this->dateValue($record->scheduled_date),
@@ -480,6 +485,7 @@ final readonly class ReportExportService
             'deposits:customer_name', 'participation:customer_name', 'withdrawals:customer_name', 'groceries:customer_name', 'pickups:customer_name' => 'Nama Nasabah',
             'deposits:rt', 'participation:rt', 'withdrawals:rt', 'groceries:rt', 'pickups:rt' => 'RT',
             'deposits:service_area', 'participation:service_area', 'withdrawals:service_area', 'groceries:service_area', 'pickups:service_area' => 'Area Layanan',
+            'digital_payouts:source_channel', 'withdrawals:source_channel', 'groceries:source_channel', 'pickups:source_channel' => 'Asal Kanal',
             'deposits:staff_name', 'participation:staff_name' => 'Petugas Setoran',
             'deposits:method', 'participation:method' => 'Metode Setoran',
             'deposits:location', 'participation:location' => 'Lokasi Setoran',

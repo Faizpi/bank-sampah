@@ -10,6 +10,7 @@ use App\Domain\Pickups\Services\PickupService;
 use App\Filament\Actions\PickupExceptionActions;
 use App\Filament\Resources\Pickups\Models\PickupRequests\Pages\ManagePickupRequests;
 use App\Models\User;
+use App\Support\SourceChannel;
 use App\Support\StatusLabel;
 use App\Support\WorkQueue;
 use BackedEnum;
@@ -67,12 +68,18 @@ final class PickupRequestResource extends Resource
             TextColumn::make('request_number')->label('Nomor')->searchable(),
             TextColumn::make('customer.name')->label('Warga')->searchable(),
             TextColumn::make('address')->label('Alamat'),
+            TextColumn::make('source_channel')->label('Asal kanal')->formatStateUsing(fn (?string $state): string => SourceChannel::label($state))->badge()->color(fn (?string $state): string => match ($state) {
+                SourceChannel::TELEGRAM => 'info',
+                SourceChannel::WEB => 'success',
+                default => 'gray',
+            }),
             TextColumn::make('status')->label('Status')->formatStateUsing(fn ($state): string => StatusLabel::for($state))->badge(),
             TextColumn::make('assignedStaff.name')->label('Pengambil tugas')->placeholder('Belum diambil'),
             TextColumn::make('serviceArea.name')->label('Area'),
 
         ])->filters([
             SelectFilter::make('status')->label('Status')->options(collect(PickupStatus::cases())->mapWithKeys(fn ($status): array => [$status->value => StatusLabel::for($status)])->all()),
+            SelectFilter::make('source_channel')->label('Asal kanal')->options(SourceChannel::options()),
             SelectFilter::make('queue')->label('Antrean')->options(['pickup_today' => 'Penjemputan hari ini', 'pickup_overdue' => 'Penjemputan terlambat'])->query(fn (Builder $query, array $data): Builder => filled($data['value'] ?? null) ? WorkQueue::apply($query, (string) $data['value']) : $query),
 
         ])->recordActions(PickupExceptionActions::make());

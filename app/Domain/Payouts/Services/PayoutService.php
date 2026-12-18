@@ -14,6 +14,7 @@ use App\Domain\Payouts\Models\SandboxPayout;
 use App\Domain\Withdrawals\Services\WithdrawalMinimum;
 use App\Domain\Withdrawals\Services\WithdrawalService;
 use App\Models\User;
+use App\Support\SourceChannel;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -65,10 +66,11 @@ final readonly class PayoutService
             throw ValidationException::withMessages(['payout' => 'Formulir pengajuan sudah tidak berlaku. Buka kembali halaman pencairan.']);
         }
         $quote = $this->quote($actor, $data);
+        $sourceChannel = SourceChannel::normalize($data['source_channel'] ?? null);
         $address = $this->testRecipientAddress();
-        $hash = hash('sha256', json_encode($quote, JSON_THROW_ON_ERROR));
+        $hash = hash('sha256', json_encode([...$quote, 'source_channel' => $sourceChannel], JSON_THROW_ON_ERROR));
 
-        return DB::transaction(function () use ($actor, $quote, $address, $hash, $key): SandboxPayout {
+        return DB::transaction(function () use ($actor, $quote, $sourceChannel, $address, $hash, $key): SandboxPayout {
             $actor = User::query()->whereKey($actor->id)->lockForUpdate()->firstOrFail();
             $this->actor($actor);
             $existing = IdempotencyKey::activeForUpdate($actor->id, 'payout.request', $key);
@@ -96,6 +98,7 @@ final readonly class PayoutService
             $payout = SandboxPayout::query()->create([
                 'request_number' => 'SIM-'.now()->format('YmdHis').'-'.Str::upper(Str::random(8)),
                 'customer_id' => $actor->id, 'rt_id' => $quote['rt_id'], 'service_area_id' => $quote['service_area_id'],
+                'source_channel' => $sourceChannel,
                 'amount' => $quote['amount'], 'channel' => $quote['channel'], 'recipient' => ['name' => $quote['name'], 'number' => $quote['number']],
                 'payload_hash' => $hash, 'reference_id' => $reference, 'provider_key' => (string) Str::uuid(), 'environment' => 'test',
                 'status' => 'queued', 'next_check_at' => now(), 'consent_version' => 'payout-sandbox-v1', 'consented_at' => now(),
@@ -106,7 +109,7 @@ final readonly class PayoutService
             $hold = $this->ledger->createHold($actor, $payout, $payout->amount, 'payout:'.$payout->id.':hold');
             $payout->forceFill(['balance_hold_id' => $hold->id])->save();
             $identity->forceFill(['status' => 'succeeded', 'result_type' => SandboxPayout::class, 'result_id' => $payout->id])->save();
-            $this->audit->record($actor, 'payout.requested', $payout, [], ['channel' => $payout->channel, 'amount' => $payout->amount, 'environment' => 'test'], (string) Str::uuid());
+            $this->audit->record($actor, 'payout.requested', $payout, [], ['channel' => $payout->channel, 'source_channel' => $sourceChannel, 'amount' => $payout->amount, 'environment' => 'test'], (string) Str::uuid());
             $this->notify($payout);
 
             return $payout;

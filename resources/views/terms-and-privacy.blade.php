@@ -45,7 +45,7 @@
                             <ul class="mt-3 list-disc space-y-2 pl-5">
                                 <li>Bot Telegram hanya aktif setelah penautan yang dimulai dari halaman Profil di website dengan kata sandi akun; sistem tidak pernah meminta kredensial melalui chat.</li>
                                 <li>Satu akun web tertaut paling banyak satu akun Telegram dan sebaliknya; penggantian menuntut pemutusan tautan sebelumnya melalui akun pemiliknya.</li>
-                                <li>Akses bot berlaku tanpa batas waktu selama Telegram tetap tertaut, akun aktif, dan hak aksesnya masih sah. Lama tidak menggunakan bot tidak mengharuskan pengguna kembali ke website.</li>
+                                <li>Akses bot berlaku selama 7 hari sejak penautan atau perpanjangan terakhir selama akun aktif dan hak aksesnya masih sah, serta dapat diperpanjang kembali melalui Profil → Telegram di website tanpa memutus preferensi notifikasi.</li>
                                 <li>Pengguna dapat memutus tautan dari Profil di website atau meminta pencabutan oleh Admin yang berwenang. Perintah /keluar pada bot menampilkan petunjuk pemutusan; perintah itu sendiri tidak memutus tautan.</li>
                                 <li>Perubahan data keamanan akun dapat memerlukan verifikasi ulang. Kedaluwarsa tombol atau isian sementara cukup ditangani melalui /menu, bukan dengan menautkan ulang akun.</li>
                             </ul>

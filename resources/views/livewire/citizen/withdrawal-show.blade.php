@@ -20,6 +20,10 @@
                     <dt class="text-caption font-medium text-text-secondary">Lokasi &amp; jadwal pengambilan</dt>
                     <dd class="mt-1.5 font-semibold text-deep-green">{{ $withdrawal->pickup_location }} · {{ $withdrawal->pickup_date?->translatedFormat('d M Y') }}</dd>
                 </div>
+                <div>
+                    <dt class="text-caption font-medium text-text-secondary">Asal kanal pengajuan</dt>
+                    <dd class="mt-1.5 font-semibold text-deep-green">{{ \App\Support\SourceChannel::label($withdrawal->source_channel) }}</dd>
+                </div>
             </dl>
 
             <div class="space-y-3 leading-relaxed text-text-primary">

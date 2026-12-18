@@ -24,6 +24,7 @@ use LogicException;
  * @property int|null $balance_hold_id
  * @property string $request_number
  * @property string $channel
+ * @property string|null $source_channel
  * @property array{name: string, number: string} $recipient
  * @property array<string, mixed> $request_payload
  * @property string $reference_id
@@ -120,7 +121,7 @@ final class SandboxPayout extends Model
     protected static function booted(): void
     {
         self::updating(static function (self $row): void {
-            $identity = ['request_number', 'customer_id', 'rt_id', 'service_area_id', 'amount', 'channel', 'recipient', 'request_payload', 'payload_hash', 'reference_id', 'provider_key', 'environment', 'consent_version', 'consented_at'];
+            $identity = ['request_number', 'customer_id', 'rt_id', 'service_area_id', 'source_channel', 'amount', 'channel', 'recipient', 'request_payload', 'payload_hash', 'reference_id', 'provider_key', 'environment', 'consent_version', 'consented_at'];
             if (array_intersect($identity, array_keys($row->getDirty())) !== [] || ($row->isDirty('balance_hold_id') && $row->getOriginal('balance_hold_id') !== null)
                 || ($row->isDirty('provider_id') && $row->getOriginal('provider_id') !== null)) {
                 throw new LogicException('Identitas pencairan simulasi tidak dapat diubah.');

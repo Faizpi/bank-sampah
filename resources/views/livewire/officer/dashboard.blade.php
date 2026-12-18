@@ -4,6 +4,9 @@
 <section class="grid gap-6" aria-labelledby="officer-tasks-title">
     @if ($errors->any())<div role="alert" class="space-y-1.5 rounded-xl border border-terracotta bg-danger-bg p-4">@foreach ($errors->all() as $message)<p>{{ $message }}</p>@endforeach</div>@endif
     <x-ui.page-heading id="officer-tasks-title" title="Tugas Petugas" description="Mulai setoran atau lanjutkan tugas Anda." mascot="8" />
+    <div class="rounded-lg border border-border bg-warm-canvas px-4 py-3 text-body-sm text-deep-green" aria-label="Wilayah tugas aktif">
+        <span class="font-semibold">Wilayah tugas aktif:</span> {{ $activeAreaSummary }}
+    </div>
     <div class="grid grid-cols-2 gap-3">
         <x-ui.action-card :href="$identificationHref" icon="scale" title="Mulai setoran" compact />
         <x-ui.action-card :href="route('officer.mobile-services')" icon="truck" title="Layanan keliling" compact />

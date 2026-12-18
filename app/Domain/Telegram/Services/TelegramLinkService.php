@@ -89,23 +89,58 @@ final readonly class TelegramLinkService
                     || TelegramLink::query()->where('telegram_id', $challenge->telegram_id)->where('user_id', '!=', $actor->id)->exists()) {
                     throw ValidationException::withMessages(['link' => 'Akun atau Telegram sudah tertaut. Putuskan tautan sebelumnya melalui akun pemiliknya.']);
                 }
+                $expiryDays = max(1, (int) config('telegram.link_expiry_days', 7));
+                $authorizedUntil = now()->addDays($expiryDays);
                 $values = [
                     'telegram_id' => $challenge->telegram_id, 'chat_id' => $challenge->telegram_id,
                     'account_fingerprint' => TelegramAccess::fingerprint($actor), 'generation' => (string) Str::uuid(),
+                    'authorized_until' => $authorizedUntil,
+                    'last_activity_at' => now(),
                     ...$this->preferences($preferences),
                 ];
                 $link = $existing ?? new TelegramLink(['id' => (string) Str::uuid(), 'user_id' => $actor->id]);
                 $link->forceFill($values)->save();
                 $challenge->forceFill(['consumed_at' => now()])->save();
                 TelegramConversation::query()->where('telegram_id', $link->telegram_id)->delete();
-                $this->audit->record($actor, 'telegram.link.authorized', $actor, [], ['connection_id' => $link->id], (string) Str::uuid());
-                app(TelegramUi::class)->reply($link->telegram_id, $link, 'linked:'.$challenge->id, '✅ Penautan berhasil. Akun: '.$actor->name.' ('.$actor->role->value.'). Ketik /menu untuk memulai.', [BotContext::button('🏠 Buka menu', 'menu')]);
+                $this->audit->record($actor, 'telegram.link.authorized', $actor, [], ['connection_id' => $link->id, 'authorized_until' => $authorizedUntil->toIso8601String()], (string) Str::uuid());
+                app(TelegramUi::class)->reply($link->telegram_id, $link, 'linked:'.$challenge->id, '✅ Penautan berhasil. Akun: '.$actor->name.' ('.$actor->role->value.'). Berlaku '.$expiryDays.' hari hingga '.$authorizedUntil->setTimezone('Asia/Jakarta')->format('d/m/Y H:i').' WIB dan dapat diperpanjang melalui website. Ketik /menu untuk memulai.', [BotContext::button('🏠 Buka menu', 'menu')]);
 
                 return $link;
             }, 5);
         } catch (UniqueConstraintViolationException) {
             throw ValidationException::withMessages(['link' => 'Akun atau Telegram baru saja ditautkan. Muat ulang dan periksa koneksi Anda.']);
         }
+    }
+
+    public function renew(User $actor, string $password): TelegramLink
+    {
+        abort_unless(TelegramAccess::configured(), 404);
+        $this->access->eligible($actor);
+
+        return DB::transaction(function () use ($actor, $password): TelegramLink {
+            $actor = User::query()->lockForUpdate()->findOrFail($actor->id);
+            $this->verifyPassword($actor, $password);
+            $this->access->eligible($actor);
+            $link = TelegramLink::query()->where('user_id', $actor->id)->lockForUpdate()->first();
+            if ($link === null) {
+                throw ValidationException::withMessages(['link' => 'Akun belum tertaut ke Telegram.']);
+            }
+            if (! hash_equals($link->account_fingerprint, TelegramAccess::fingerprint($actor))) {
+                throw ValidationException::withMessages(['link' => 'Data keamanan akun berubah. Gunakan Verifikasi ulang akun untuk menautkan kembali.']);
+            }
+            $expiryDays = max(1, (int) config('telegram.link_expiry_days', 7));
+            $authorizedUntil = now()->addDays($expiryDays);
+            $before = ['authorized_until' => $link->authorized_until?->toIso8601String()];
+            $link->forceFill([
+                'authorized_until' => $authorizedUntil,
+                'last_activity_at' => now(),
+                'blocked_at' => null,
+            ])->save();
+            $this->audit->record($actor, 'telegram.link.renewed', $actor, $before, ['connection_id' => $link->id, 'authorized_until' => $authorizedUntil->toIso8601String()], (string) Str::uuid());
+            app(TelegramUi::class)->reply($link->telegram_id, $link, 'renewed:'.$link->id.':'.now()->timestamp.':'.Str::random(6), '🔄 Masa berlaku tautan Telegram diperpanjang '.$expiryDays.' hari hingga '.$authorizedUntil->setTimezone('Asia/Jakarta')->format('d/m/Y H:i').' WIB.', [BotContext::button('🏠 Buka menu', 'menu')]);
+
+            return $link;
+        }, 5);
     }
 
     /** @param array<string, bool|string> $preferences */

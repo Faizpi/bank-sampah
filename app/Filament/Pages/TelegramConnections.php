@@ -47,6 +47,8 @@ final class TelegramConnections extends Page implements HasTable
             TextColumn::make('user.name')->label('Pengguna')->searchable(),
             TextColumn::make('telegram_id')->label('ID Telegram')->formatStateUsing(fn (string $state): string => '••••'.substr($state, -4)),
             TextColumn::make('created_at')->label('Tertaut sejak')->dateTime('d/m/Y H:i'),
+            TextColumn::make('authorized_until')->label('Berlaku hingga')->dateTime('d/m/Y H:i')->placeholder('Kedaluwarsa'),
+            TextColumn::make('status')->label('Status tautan')->state(fn (TelegramLink $record): string => $record->isExpired() ? 'Kedaluwarsa' : 'Aktif')->badge()->color(fn (string $state): string => $state === 'Aktif' ? 'success' : 'danger'),
         ])->recordActions([
             Action::make('revoke')->label('Cabut tautan')->color('danger')->schema([
                 TextInput::make('password')->label('Kata sandi Admin saat ini')->password()->required()->autocomplete('current-password'),

@@ -71,6 +71,10 @@
                 <dd class="min-w-0 text-right font-semibold">Otomatis oleh sistem</dd>
             </div>
             <div class="flex items-baseline justify-between gap-4 py-3.5">
+                <dt class="shrink-0 text-body-sm text-text-secondary">Asal kanal pengajuan</dt>
+                <dd class="min-w-0 text-right font-semibold">{{ \App\Support\SourceChannel::label($payout->source_channel) }}</dd>
+            </div>
+            <div class="flex items-baseline justify-between gap-4 py-3.5">
                 <dt class="shrink-0 text-body-sm text-text-secondary">Diajukan</dt>
                 <dd class="min-w-0 text-right font-semibold">{{ $payout->created_at?->translatedFormat('d M Y H:i') }}</dd>
             </div>

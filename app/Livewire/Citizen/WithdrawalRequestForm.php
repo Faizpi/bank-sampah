@@ -10,6 +10,7 @@ use App\Domain\Withdrawals\Services\WithdrawalMinimum;
 use App\Domain\Withdrawals\Services\WithdrawalService;
 use App\Models\User;
 use App\Support\LocalInput;
+use App\Support\SourceChannel;
 use Illuminate\Contracts\View\View;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
@@ -102,6 +103,7 @@ final class WithdrawalRequestForm extends Component
                 'pickup_location' => $this->pickupLocation,
                 'pickup_date' => $this->pickupDate,
                 'service_area_id' => $validated['serviceAreaId'] ?? null,
+                'source_channel' => SourceChannel::WEB,
             ], $this->idempotencyKey);
         } catch (ValidationException $exception) {
             $this->presentRequestErrors($exception);

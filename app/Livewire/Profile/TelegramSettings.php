@@ -66,6 +66,18 @@ final class TelegramSettings extends Component
         app(SendTelegramOutbox::class)->send(1, $link->telegram_id);
     }
 
+    public function renew(TelegramLinkService $links): void
+    {
+        try {
+            $link = $links->renew($this->actor(), $this->password);
+            $days = max(1, (int) config('telegram.link_expiry_days', 7));
+            session()->flash('telegram_success', 'Masa berlaku tautan Telegram diperpanjang '.$days.' hari hingga '.$link->authorized_until?->setTimezone('Asia/Jakarta')->format('d/m/Y H:i').' WIB.');
+            app(SendTelegramOutbox::class)->send(1, $link->telegram_id);
+        } finally {
+            $this->password = '';
+        }
+    }
+
     public function savePreferences(TelegramLinkService $links): void
     {
         $links->updatePreferences($this->actor(), $this->preferences());
@@ -90,6 +102,8 @@ final class TelegramSettings extends Component
 
         return view('livewire.profile.telegram-settings', [
             'link' => $link,
+            'isExpired' => $link !== null && $link->isExpired(),
+            'linkExpiryDays' => max(1, (int) config('telegram.link_expiry_days', 7)),
             'needsVerification' => $link !== null && ! hash_equals($link->account_fingerprint, TelegramAccess::fingerprint($actor)),
             'challenge' => $this->challengeId === null ? null : TelegramChallenge::query()->whereKey($this->challengeId)->where('user_id', $actor->id)->whereNull('consumed_at')->whereNull('cancelled_at')->where('expires_at', '>', now())->first(),
         ])->layout($actor->hasRole('warga') ? 'layouts.citizen' : 'layouts.officer');

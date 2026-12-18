@@ -83,13 +83,17 @@ it('postpones a telegram after repeated invalid link claims', function (): void 
     expect(TelegramLink::count())->toBe(0);
 });
 
-it('keeps linked access after long inactivity but rejects changed account credentials', function (): void {
+it('enforces 7-day link expiry and rejects changed account credentials', function (): void {
     $link = ($this->connect)($this->actor, '10001');
-    expect($link->getAttribute('authorized_until'))->toBeNull()->and($link->getAttribute('last_activity_at'))->toBeNull();
-    $this->travel(400)->days();
+    expect($link->authorized_until)->not->toBeNull()->and($link->isExpired())->toBeFalse();
+    $this->travel(6)->days();
     expect(app(TelegramAccess::class)->actor($link)->id)->toBe($this->actor->id);
-    $this->actor->forceFill(['password' => 'ChangedOnly#2026'])->save();
+    $this->travel(2)->days();
     expect(fn () => app(TelegramAccess::class)->actor($link))->toThrow(AuthorizationException::class);
+    app(TelegramLinkService::class)->renew($this->actor, 'TelegramOnly#2026');
+    expect(app(TelegramAccess::class)->actor($link->fresh())->id)->toBe($this->actor->id);
+    $this->actor->forceFill(['password' => 'ChangedOnly#2026'])->save();
+    expect(fn () => app(TelegramAccess::class)->actor($link->fresh()))->toThrow(AuthorizationException::class);
 });
 
 it('revokes pending delivery and does not turn private messages into public messages', function (): void {

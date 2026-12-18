@@ -11,6 +11,7 @@ use App\Domain\Payouts\Services\PayoutService;
 use App\Domain\Withdrawals\Services\WithdrawalMinimum;
 use App\Domain\Withdrawals\Services\WithdrawalService;
 use App\Models\User;
+use App\Support\SourceChannel;
 
 final class PayoutTelegramBot
 {
@@ -74,7 +75,7 @@ final class PayoutTelegramBot
             $ctx->say('👤 Kirim nama pemilik tujuan uji. Contoh: Siti Aminah.', [BotContext::button('🔄 Ganti metode', 'citizen.withdrawal')]);
         } elseif ($command === 'payout.submit') {
             abort_unless($ctx->conversation->state === 'payout.review', 422);
-            $row = app(PayoutService::class)->request($actor, [...$data, 'confirmed' => true], (string) $data['key']);
+            $row = app(PayoutService::class)->request($actor, [...$data, 'confirmed' => true, 'source_channel' => SourceChannel::TELEGRAM], (string) $data['key']);
             $this->detail($ctx, $row, false);
         } elseif ($command === '') {
             $state = $ctx->conversation->state;

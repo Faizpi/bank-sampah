@@ -10,6 +10,7 @@ return [
     'inline_processing' => (bool) env('TELEGRAM_INLINE_PROCESSING', true),
     'inline_messages' => (int) env('TELEGRAM_INLINE_MESSAGES', 2),
     'challenge_minutes' => 5,
+    'link_expiry_days' => max(1, (int) env('TELEGRAM_LINK_EXPIRY_DAYS', 7)),
     'action_minutes' => 15,
     'conversation_minutes' => 30,
     'reminder_hour' => 9,

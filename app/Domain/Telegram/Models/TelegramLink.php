@@ -16,6 +16,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $chat_id
  * @property string $account_fingerprint
  * @property string $generation
+ * @property CarbonImmutable|null $authorized_until
+ * @property CarbonImmutable|null $last_activity_at
  * @property bool $transaction_notifications
  * @property bool $reminders
  * @property bool $summaries
@@ -35,7 +37,20 @@ final class TelegramLink extends Model
 
     protected function casts(): array
     {
-        return ['blocked_at' => 'immutable_datetime', 'transaction_notifications' => 'boolean', 'reminders' => 'boolean', 'summaries' => 'boolean', 'announcements' => 'boolean'];
+        return [
+            'authorized_until' => 'immutable_datetime',
+            'last_activity_at' => 'immutable_datetime',
+            'blocked_at' => 'immutable_datetime',
+            'transaction_notifications' => 'boolean',
+            'reminders' => 'boolean',
+            'summaries' => 'boolean',
+            'announcements' => 'boolean',
+        ];
+    }
+
+    public function isExpired(): bool
+    {
+        return $this->authorized_until === null || $this->authorized_until->isPast();
     }
 
     /** @return BelongsTo<User, $this> */

@@ -4,6 +4,7 @@ use App\Actions\Auth\LogoutUser;
 use App\Domain\Identity\Queries\VisibleUsers;
 use App\Filament\Pages\SandboxPayouts;
 use App\Filament\Resources\Identity\Models\Users\UserResource;
+use App\Http\Controllers\DrpBackupDownloadController;
 use App\Http\Controllers\GroceryProofController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\LandingController;
@@ -94,6 +95,11 @@ Route::get('/health', HealthController::class)->name('health');
 Route::get('/operations/health', OperationalHealthController::class)
     ->middleware(['auth', 'session.fresh:30', 'permission:system.maintenance'])
     ->name('operations.health');
+Route::get('/operations/drp-backups/{backup}/{artifact}', DrpBackupDownloadController::class)
+    ->middleware(['auth', 'session.fresh:30', 'permission:backup.view'])
+    ->whereNumber('backup')
+    ->whereIn('artifact', ['database', 'media'])
+    ->name('operations.drp-backups.download');
 
 Route::get('/', LandingController::class)->name('home');
 Route::get('/foto-sampah/{wasteType}/{photoUuid}', WastePhotoController::class)

@@ -29,6 +29,7 @@ use LogicException;
  * @property int $id
  * @property int $customer_id
  * @property int $requested_by_id
+ * @property string|null $source_channel
  * @property int $grocery_package_id
  * @property int $value_snapshot
  * @property array<string, mixed> $package_snapshot
@@ -55,7 +56,7 @@ final class GroceryRedemption extends Model
         'physical_handed_over_at',
         'cancellation_requested_at', 'cancellation_request_reason',
         'claimed_at', 'claim_released_at', 'exception_reported_at', 'exception_reason', 'exception_resolved_by_id', 'exception_resolved_at', 'exception_resolution', 'settlement_payload_hash',
-        'request_number', 'customer_id', 'rt_id', 'service_area_id', 'requested_by_id', 'grocery_package_id', 'value_snapshot', 'package_snapshot', 'status',
+        'request_number', 'customer_id', 'rt_id', 'service_area_id', 'source_channel', 'requested_by_id', 'grocery_package_id', 'value_snapshot', 'package_snapshot', 'status',
         'balance_hold_id', 'claimed_by_id', 'handover_actor_id', 'proof_media_id', 'receipt_ledger_entry_id',
         'availability_note', 'rejection_reason', 'cancellation_reason', 'ready_at', 'handed_over_at',
 
@@ -152,7 +153,7 @@ final class GroceryRedemption extends Model
     {
         self::updating(static function (self $redemption): void {
             $dirty = array_keys($redemption->getDirty());
-            $immutable = ['customer_id', 'rt_id', 'service_area_id', 'requested_by_id', 'grocery_package_id', 'value_snapshot', 'package_snapshot', 'request_number'];
+            $immutable = ['customer_id', 'rt_id', 'service_area_id', 'source_channel', 'requested_by_id', 'grocery_package_id', 'value_snapshot', 'package_snapshot', 'request_number'];
             $holdIsBeingAttached = $redemption->isDirty('balance_hold_id') && $redemption->getOriginal('balance_hold_id') === null;
             if (array_intersect($immutable, $dirty) !== [] && ! ($holdIsBeingAttached && count(array_diff($dirty, ['balance_hold_id', 'updated_at'])) === 0)) {
                 throw new LogicException('Snapshot dan identitas penukaran sembako immutable setelah pengajuan.');

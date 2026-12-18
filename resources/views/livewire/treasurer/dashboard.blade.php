@@ -4,6 +4,9 @@
 
 <div class="grid gap-6">
     <x-ui.page-heading id="treasurer-dashboard-title" title="Pembayaran hari ini" description="Periksa antrean dan catat pembayaran tunai." mascot="12" />
+    <div class="rounded-lg border border-border bg-warm-canvas px-4 py-3 text-body-sm text-deep-green" aria-label="Wilayah tugas aktif">
+        <span class="font-semibold">Wilayah tugas aktif:</span> {{ $activeAreaSummary }}
+    </div>
     <div class="grid grid-cols-2 gap-3">
         @if ($canPay)
             <x-ui.action-card :href="route('treasurer.withdrawal.payments')" icon="banknote" title="Bayar pencairan" compact />

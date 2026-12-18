@@ -54,6 +54,10 @@
                     {{ \App\Support\WeightFormatter::format($pickup->estimated_weight_kg) }} kg
                 </dd>
             </div>
+            <div class="rounded-lg bg-warm-canvas px-4 py-3.5">
+                <dt class="text-caption font-medium text-text-secondary">Asal kanal pengajuan</dt>
+                <dd class="mt-1.5 font-semibold text-deep-green">{{ \App\Support\SourceChannel::label($pickup->source_channel) }}</dd>
+            </div>
         </dl>
     </x-ui.panel>
 

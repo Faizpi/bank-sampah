@@ -26,6 +26,7 @@ use App\Domain\Shared\Weight;
 use App\Domain\WasteMaster\Models\WasteType;
 use App\Models\User;
 use App\Support\Auth\AdminReauthentication;
+use App\Support\SourceChannel;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
@@ -68,14 +69,15 @@ final readonly class PickupService
         $address = $this->text($data['address'] ?? null, 'address', 5, 500);
         $selectedDate = $this->businessDate($data['selected_date'] ?? null);
         $notes = $this->optionalText($data['notes'] ?? null, 'notes', 1000);
+        $sourceChannel = SourceChannel::normalize($data['source_channel'] ?? null);
         $normalizedItems = $this->normalizeItems($items);
         $estimatedWeight = $this->estimatedWeight($normalizedItems);
         $this->validatePhotos($photos);
-        $payloadHash = $this->payloadHash($data, $normalizedItems, $photos, $customer->id, $area->id, $selectedDate->toDateString());
+        $payloadHash = $this->payloadHash($data, $normalizedItems, $photos, $customer->id, $area->id, $selectedDate->toDateString(), $sourceChannel);
         $storedMedia = [];
 
         try {
-            return DB::transaction(function () use ($actor, $customer, $area, $address, $selectedDate, $notes, $normalizedItems, $estimatedWeight, $photos, $idempotencyKey, $payloadHash, &$storedMedia): PickupRequest {
+            return DB::transaction(function () use ($actor, $customer, $area, $address, $selectedDate, $notes, $sourceChannel, $normalizedItems, $estimatedWeight, $photos, $idempotencyKey, $payloadHash, &$storedMedia): PickupRequest {
                 $actor = User::query()->whereKey($actor->id)->lockForUpdate()->firstOrFail();
                 $this->authorize($actor, 'pickup.request');
                 $existingKey = IdempotencyKey::activeForUpdate($actor->id, self::IDEMPOTENCY_REQUEST_SCOPE, $idempotencyKey);
@@ -100,6 +102,7 @@ final readonly class PickupService
                     'customer_id' => $customer->id,
                     'rt_id' => $customer->customerProfile?->rt_id,
                     'service_area_id' => $area->id,
+                    'source_channel' => $sourceChannel,
                     'address' => $address,
                     'selected_date' => $selectedDate->toDateString(),
                     'estimated_weight_kg' => $estimatedWeight,
@@ -127,6 +130,7 @@ final readonly class PickupService
                 $this->auditLogger->record($actor, 'pickup.requested', $pickup, [], [
                     'status' => PickupStatus::Waiting->value,
                     'service_area_id' => $area->id,
+                    'source_channel' => $sourceChannel,
                     'selected_date' => $selectedDate->toDateString(),
                     'item_count' => count($normalizedItems),
                     'photo_count' => count($photos),
@@ -712,11 +716,12 @@ final readonly class PickupService
      * @param  list<array<string, mixed>>  $items
      * @param  list<UploadedFile>  $photos
      */
-    private function payloadHash(array $data, array $items, array $photos, int $customerId, int $areaId, string $date): string
+    private function payloadHash(array $data, array $items, array $photos, int $customerId, int $areaId, string $date, string $sourceChannel = SourceChannel::WEB): string
     {
         return hash('sha256', json_encode([
             'customer_id' => $customerId,
             'service_area_id' => $areaId,
+            'source_channel' => $sourceChannel,
             'address' => trim((string) ($data['address'] ?? '')),
             'selected_date' => $date,
             'notes' => trim((string) ($data['notes'] ?? '')),

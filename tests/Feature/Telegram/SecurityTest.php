@@ -16,6 +16,7 @@ use App\Domain\WasteMaster\Models\WasteType;
 use App\Filament\Pages\TelegramConnections;
 use App\Livewire\Profile\TelegramSettings;
 use App\Models\User;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -51,9 +52,12 @@ it('does not trust the menu for role authorization', function (): void {
     expect(LedgerEntry::count())->toBe(0);
 });
 
-it('lets a citizen request a pickup after long inactivity without returning to the web', function (): void {
+it('lets a citizen request a pickup within the 7-day link window and after web renewal', function (): void {
     $link = Bot::link($this->citizen, '10001');
-    $this->travel(400)->days();
+    $this->travel(8)->days();
+    Bot::text('10001', '/menu');
+    expect(Bot::lastText('10001'))->toContain('Masa berlaku tautan Telegram telah berakhir');
+    app(TelegramLinkService::class)->renew($this->citizen, 'TelegramOnly#2026');
     Bot::text('10001', '/menu');
     Bot::click('10001', 'Jemput sampah');
     Bot::click('10001', 'Hari ini');
@@ -108,12 +112,12 @@ it('keeps the webhook outside cookie sessions without excluding other web routes
     $this->postJson('/telegram/webhook', ['update_id' => 1])->assertNotFound();
 });
 
-it('keeps all three roles usable after long inactivity without a renewal', function (): void {
+it('keeps all three roles usable within the 7-day link window and blocks expired links until renewed', function (): void {
     $staffLink = Bot::link($this->officer, '10002');
     $citizenLink = Bot::link($this->citizen, '10001');
     $treasurer = User::where('username', 'bendahara')->firstOrFail();
     $treasurerLink = Bot::link($treasurer, '10003');
-    $this->travel(400)->days();
+    $this->travel(6)->days();
     expect(app(TelegramAccess::class)->actor($staffLink->fresh())->id)->toBe($this->officer->id);
     expect(app(TelegramAccess::class)->actor($citizenLink->fresh())->id)->toBe($this->citizen->id);
     expect(app(TelegramAccess::class)->actor($treasurerLink->fresh())->id)->toBe($treasurer->id);
@@ -125,6 +129,10 @@ it('keeps all three roles usable after long inactivity without a renewal', funct
     expect(Bot::lastText('10003'))->toContain('Belum ada tugas pada pilihan ini');
     expect($staffLink->fresh()->generation)->toBe($staffLink->generation)
         ->and($treasurerLink->fresh()->generation)->toBe($treasurerLink->generation);
+    $this->travel(2)->days();
+    expect(fn () => app(TelegramAccess::class)->actor($staffLink->fresh()))->toThrow(AuthorizationException::class);
+    expect(fn () => app(TelegramAccess::class)->actor($citizenLink->fresh()))->toThrow(AuthorizationException::class);
+    expect(fn () => app(TelegramAccess::class)->actor($treasurerLink->fresh()))->toThrow(AuthorizationException::class);
 });
 
 it('lets only an authorized Admin revoke another users link with a password and audit reason', function (): void {
